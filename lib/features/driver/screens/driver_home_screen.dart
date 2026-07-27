@@ -58,6 +58,31 @@ class DriverHomeScreen extends ConsumerWidget {
                   ),
                 ),
               _AvailabilityCard(state: state),
+              if (state.locationError != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.orange.shade200),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.location_off_outlined,
+                          size: 16, color: Colors.orange.shade800),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          state.locationError!,
+                          style: TextStyle(
+                              fontSize: 12, color: Colors.orange.shade900),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
               if (state.isOnline)
                 Expanded(

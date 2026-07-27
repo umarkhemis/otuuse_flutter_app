@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../data/driver_models.dart';
@@ -14,6 +15,7 @@ class DriverState {
     this.isPerformingAction = false,
     this.errorMessage,
     this.completedRideId,
+    this.locationError,
   });
 
   final bool isOnline;
@@ -21,9 +23,10 @@ class DriverState {
   final ActiveRide? activeRide;
   final bool isPerformingAction;
   final String? errorMessage;
-
-  /// Set after driver taps "Complete Ride" - triggers rating dialog in the UI.
   final String? completedRideId;
+
+  /// Set if GPS permission was denied - shown to driver so they know why.
+  final String? locationError;
 
   DriverState copyWith({
     bool? isOnline,
@@ -35,34 +38,43 @@ class DriverState {
     bool clearError = false,
     String? completedRideId,
     bool clearCompletedRide = false,
+    String? locationError,
+    bool clearLocationError = false,
   }) {
     return DriverState(
       isOnline: isOnline ?? this.isOnline,
       isTogglingAvailability:
           isTogglingAvailability ?? this.isTogglingAvailability,
-      activeRide:
-          clearActiveRide ? null : (activeRide ?? this.activeRide),
+      activeRide: clearActiveRide ? null : (activeRide ?? this.activeRide),
       isPerformingAction: isPerformingAction ?? this.isPerformingAction,
-      errorMessage:
-          clearError ? null : (errorMessage ?? this.errorMessage),
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       completedRideId: clearCompletedRide
           ? null
           : (completedRideId ?? this.completedRideId),
+      locationError: clearLocationError
+          ? null
+          : (locationError ?? this.locationError),
     );
   }
 }
 
 class DriverNotifier extends Notifier<DriverState> {
   Timer? _pollTimer;
+  Timer? _locationTimer;
 
   @override
   DriverState build() {
-    ref.onDispose(() => _pollTimer?.cancel());
+    ref.onDispose(() {
+      _pollTimer?.cancel();
+      _locationTimer?.cancel();
+    });
     return const DriverState();
   }
 
   DriverRepository get _repo =>
       DriverRepository(ref.read(apiClientProvider));
+
+  // ── Availability ──────────────────────────────────────────────────────────
 
   Future<void> toggleAvailability() async {
     if (state.isTogglingAvailability) return;
@@ -74,11 +86,14 @@ class DriverNotifier extends Notifier<DriverState> {
         isOnline: goingOnline,
         isTogglingAvailability: false,
         clearActiveRide: !goingOnline,
+        clearLocationError: true,
       );
       if (goingOnline) {
         _startPolling();
+        await _startLocationTracking();
       } else {
         _stopPolling();
+        _stopLocationTracking();
       }
     } catch (e) {
       state = state.copyWith(
@@ -87,6 +102,66 @@ class DriverNotifier extends Notifier<DriverState> {
       );
     }
   }
+
+  // ── GPS location tracking ─────────────────────────────────────────────────
+
+  Future<void> _startLocationTracking() async {
+    // Check / request permission
+    LocationPermission permission = await Geolocator.checkPermission();
+
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      final msg = permission == LocationPermission.deniedForever
+          ? 'Location permission permanently denied. '
+            'Enable it in your device settings to improve dispatch accuracy.'
+          : 'Location permission denied. '
+            'Your location won\'t be sent to passengers.';
+      state = state.copyWith(locationError: msg);
+      // Don't go offline - driver can still work, just without GPS
+      return;
+    }
+
+    // Send current position immediately so dispatch can find the driver right away
+    await _sendCurrentLocation();
+
+    // Then refresh every 30 seconds while online
+    _locationTimer?.cancel();
+    _locationTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _sendCurrentLocation(),
+    );
+  }
+
+  Future<void> _sendCurrentLocation() async {
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+      await _repo.updateLocation(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        // position.speed is m/s; convert to km/h, clamp negatives to 0
+        speedKmh: (position.speed * 3.6).clamp(0.0, 300.0),
+        accuracyMeters: position.accuracy,
+      );
+    } catch (_) {
+      // Silent - a missed update doesn't break anything
+    }
+  }
+
+  void _stopLocationTracking() {
+    _locationTimer?.cancel();
+    _locationTimer = null;
+  }
+
+  // ── Ride polling ──────────────────────────────────────────────────────────
 
   void _startPolling() {
     _pollTimer?.cancel();
@@ -112,6 +187,8 @@ class DriverNotifier extends Notifier<DriverState> {
     } catch (_) {}
   }
 
+  // ── Ride actions ──────────────────────────────────────────────────────────
+
   Future<void> performAction(String action) async {
     final ride = state.activeRide;
     if (ride == null || state.isPerformingAction) return;
@@ -124,7 +201,6 @@ class DriverNotifier extends Notifier<DriverState> {
       await _fetchActiveRide();
       state = state.copyWith(isPerformingAction: false);
 
-      // After completing a ride, trigger rating dialog for the passenger.
       if (action == 'complete') {
         state = state.copyWith(completedRideId: rideId);
       }
@@ -136,10 +212,8 @@ class DriverNotifier extends Notifier<DriverState> {
     }
   }
 
-  /// Called by the UI after the rating dialog is dismissed.
-  void clearCompletedRide() {
-    state = state.copyWith(clearCompletedRide: true);
-  }
+  void clearCompletedRide() =>
+      state = state.copyWith(clearCompletedRide: true);
 }
 
 final driverProvider =

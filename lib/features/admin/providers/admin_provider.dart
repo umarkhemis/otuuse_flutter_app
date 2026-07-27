@@ -56,14 +56,9 @@ class AdminState {
       isLoadingDeliveries: isLoadingDeliveries ?? this.isLoadingDeliveries,
       isOnboarding: isOnboarding ?? this.isOnboarding,
       isReplying: isReplying ?? this.isReplying,
-      lastOnboardResult: clearOnboardResult
-          ? null
-          : (lastOnboardResult ?? this.lastOnboardResult),
-      pendingActionDriverId: clearPendingAction
-          ? null
-          : (pendingActionDriverId ?? this.pendingActionDriverId),
-      errorMessage:
-          clearError ? null : (errorMessage ?? this.errorMessage),
+      lastOnboardResult: clearOnboardResult ? null : (lastOnboardResult ?? this.lastOnboardResult),
+      pendingActionDriverId: clearPendingAction ? null : (pendingActionDriverId ?? this.pendingActionDriverId),
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
 }
@@ -83,8 +78,7 @@ class AdminNotifier extends Notifier<AdminState> {
     );
   }
 
-  AdminRepository get _repo =>
-      AdminRepository(ref.read(apiClientProvider));
+  AdminRepository get _repo => AdminRepository(ref.read(apiClientProvider));
 
   Future<void> loadDashboard() async {
     state = state.copyWith(isLoadingStats: true, clearError: true);
@@ -102,8 +96,7 @@ class AdminNotifier extends Notifier<AdminState> {
       final drivers = await _repo.listDrivers();
       state = state.copyWith(drivers: drivers, isLoadingDrivers: false);
     } catch (e) {
-      state =
-          state.copyWith(isLoadingDrivers: false, errorMessage: e.toString());
+      state = state.copyWith(isLoadingDrivers: false, errorMessage: e.toString());
     }
   }
 
@@ -111,27 +104,30 @@ class AdminNotifier extends Notifier<AdminState> {
     state = state.copyWith(isLoadingDeliveries: true, clearError: true);
     try {
       final deliveries = await _repo.listDeliveries();
-      state = state.copyWith(
-          deliveries: deliveries, isLoadingDeliveries: false);
+      state = state.copyWith(deliveries: deliveries, isLoadingDeliveries: false);
     } catch (e) {
-      state = state.copyWith(
-          isLoadingDeliveries: false, errorMessage: e.toString());
+      state = state.copyWith(isLoadingDeliveries: false, errorMessage: e.toString());
     }
   }
 
-  /// Returns true on success. UI shows snackbar based on result.
-  Future<bool> replyToDelivery(
-      String deliveryId, String message, String? newStatus) async {
+  Future<bool> replyToDelivery(String deliveryId, String message, String? newStatus) async {
     state = state.copyWith(isReplying: true, clearError: true);
     try {
       await _repo.replyToDelivery(deliveryId, message, newStatus);
       state = state.copyWith(isReplying: false);
-      await loadDeliveries(); // refresh list
+      await loadDeliveries();
       return true;
     } catch (e) {
-      state =
-          state.copyWith(isReplying: false, errorMessage: e.toString());
+      state = state.copyWith(isReplying: false, errorMessage: e.toString());
       return false;
+    }
+  }
+
+  Future<void> uploadDeliveryPhoto(String deliveryId, List<int> bytes, String filename) async {
+    try {
+      await _repo.uploadDeliveryPhoto(deliveryId, bytes, filename);
+    } catch (_) {
+      // Non-fatal
     }
   }
 
@@ -155,8 +151,7 @@ class AdminNotifier extends Notifier<AdminState> {
       await loadDrivers();
       return result;
     } catch (e) {
-      state =
-          state.copyWith(isOnboarding: false, errorMessage: e.toString());
+      state = state.copyWith(isOnboarding: false, errorMessage: e.toString());
       return null;
     }
   }
@@ -198,18 +193,4 @@ class AdminNotifier extends Notifier<AdminState> {
   }
 }
 
-final adminProvider =
-    NotifierProvider<AdminNotifier, AdminState>(AdminNotifier.new);
-  Future<void> uploadDeliveryPhoto(
-    String deliveryId,
-    List<int> bytes,
-    String filename,
-  ) async {
-    try {
-      await _repo.uploadDeliveryPhoto(deliveryId, bytes, filename);
-    } catch (e) {
-      // Non-fatal - log and continue
-    }
-  }
-
-}
+final adminProvider = NotifierProvider<AdminNotifier, AdminState>(AdminNotifier.new);
