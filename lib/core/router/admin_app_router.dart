@@ -1,68 +1,54 @@
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/admin/screens/admin_home_screen.dart';
-import '../../features/admin_auth/screens/admin_login_screen.dart';
-import '../../features/admin_auth/screens/admin_otp_screen.dart';
 import '../../features/auth/data/auth_session.dart';
+import '../../features/auth/data/auth_session.dart';
+import '../../features/admin_auth/screens/admin_login_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
-import 'splash_screen.dart';
-
-class _RouterRefreshNotifier extends ChangeNotifier {
-  _RouterRefreshNotifier(Ref ref) {
-    ref.listen(authProvider, (_, __) => notifyListeners());
-  }
-}
 
 final adminRouterProvider = Provider<GoRouter>((ref) {
-  final refreshNotifier = _RouterRefreshNotifier(ref);
+  final authState = ref.watch(authProvider);
 
   return GoRouter(
     initialLocation: '/',
-    refreshListenable: refreshNotifier,
     redirect: (context, state) {
-      final authState = ref.read(authProvider);
-      final isAuthRoute = state.matchedLocation == '/login' ||
-          state.matchedLocation == '/verify-otp';
+      final status = authState.status;
+      final session = authState.session;
+      final loc = state.matchedLocation;
 
-      if (authState.status == AuthStatus.unknown) {
-        return state.matchedLocation == '/' ? null : '/';
+      if (status == AuthStatus.unknown) return null;
+
+      if (status == AuthStatus.unauthenticated) {
+        return loc == '/admin-login' ? null : '/admin-login';
       }
 
-      if (authState.status == AuthStatus.unauthenticated) {
-        return isAuthRoute ? null : '/login';
+      // Logged in but not admin - back to login
+      if (session == null || session.role != UserRole.admin) {
+        return '/admin-login';
       }
 
-      if (authState.status == AuthStatus.authenticated) {
-        final role = authState.session?.role;
-        // This portal is admin-only. A passenger/driver account should
-        // never end up here, but if one does, log them out immediately.
-        if (role != UserRole.admin) {
-          if (state.matchedLocation != '/login') {
-            Future.microtask(() => ref.read(authProvider.notifier).logout());
-          }
-          return '/login';
-        }
-        if (state.matchedLocation != '/admin/home') {
-          return '/admin/home';
-        }
-      }
+      if (loc == '/admin-login' || loc == '/') return '/admin-home';
 
       return null;
     },
     routes: [
-      GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
-      GoRoute(path: '/login', builder: (context, state) => const AdminLoginScreen()),
       GoRoute(
-        path: '/verify-otp',
-        builder: (context, state) {
-          final phoneNumber = state.extra as String?;
-          if (phoneNumber == null) return const AdminLoginScreen();
-          return AdminOtpScreen(phoneNumber: phoneNumber);
-        },
+        path: '/',
+        builder: (_, __) => const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        ),
       ),
-      GoRoute(path: '/admin/home', builder: (context, state) => const AdminHomeScreen()),
+      GoRoute(
+        path: '/admin-login',
+        builder: (_, __) => const AdminLoginScreen(),
+      ),
+      GoRoute(
+        path: '/admin-home',
+        builder: (_, __) => const AdminHomeScreen(),
+      ),
     ],
   );
 });
+

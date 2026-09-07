@@ -61,4 +61,38 @@ class DriverRepository {
       throw ApiException.fromDioException(e);
     }
   }
+
+  Future<Map<String, dynamic>> initiatWalletTopup(int amountUgx) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/driver/wallet/topup',
+        data: {'amount_ugx': amountUgx},
+      );
+      return response.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  Future<void> withdrawFromWallet(int amountUgx, String? phoneNumber) async {
+    try {
+      await _apiClient.dio.post('/driver/wallet/withdraw', data: {
+        'amount_ugx': amountUgx,
+        if (phoneNumber != null && phoneNumber.isNotEmpty) 'phone_number': phoneNumber,
+      });
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  Future<int> getWalletBalance() async {
+    try {
+      final response = await _apiClient.dio.get('/driver/earnings');
+      final data = response.data as Map<String, dynamic>;
+      return data['wallet_balance_ugx'] as int? ?? 0;
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
 }

@@ -127,6 +127,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     ref.listen(chatProvider, (previous, next) {
       if (next.turns.length != previous?.turns.length) _scrollToBottom();
+
+      // Payment dialog: show BEFORE rating when ride completes
+      if (next.pendingPaymentRideId != null && previous?.pendingPaymentRideId == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showPaymentDialog(
+            rideId: next.pendingPaymentRideId!,
+            driverPhone: next.pendingPaymentDriverPhone,
+            fareUgx: next.pendingPaymentFareUgx,
+          );
+        });
+      }
+
+      // Rating dialog: show AFTER payment confirmed
       if (next.completedRideId != null && previous?.completedRideId == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           await showRatingDialog(
@@ -485,6 +498,145 @@ class _FareQuoteCard extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ── Payment dialog ────────────────────────────────────────────────────────────
+
+class _PaymentDialog extends StatefulWidget {
+  const _PaymentDialog({
+    required this.rideId,
+    required this.ref,
+    required this.formatUgx,
+    this.driverPhone,
+    this.fareUgx,
+  });
+  final String rideId;
+  final WidgetRef ref;
+  final String? driverPhone;
+  final int? fareUgx;
+  final String Function(int) formatUgx;
+
+  @override
+  State<_PaymentDialog> createState() => _PaymentDialogState();
+}
+
+class _PaymentDialogState extends State<_PaymentDialog> {
+  bool _showMomoStep = false;
+  bool _isLoading = false;
+
+  Future<void> _confirm(String method) async {
+    setState(() => _isLoading = true);
+    await widget.ref.read(chatProvider.notifier).confirmPayment(method);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fareText = widget.fareUgx != null
+        ? 'UGX ${widget.formatUgx(widget.fareUgx!)}'
+        : '';
+
+    if (_showMomoStep) {
+      return AlertDialog(
+        title: const Text('Pay via Mobile Money'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Send the fare to your driver:'),
+            const SizedBox(height: 16),
+            if (widget.driverPhone != null)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      widget.driverPhone!,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 2,
+                          ),
+                    ),
+                    if (fareText.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Amount: $fareText',
+                          style: Theme.of(context).textTheme.bodyMedium),
+                    ],
+                  ],
+                ),
+              )
+            else
+              const Text('Ask your driver for their MoMo number.'),
+            const SizedBox(height: 16),
+            const Text(
+              'Send via MTN MoMo or Airtel Money, then confirm below.',
+              style: TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => setState(() => _showMomoStep = false),
+            child: const Text('Back'),
+          ),
+          FilledButton(
+            onPressed: _isLoading ? null : () => _confirm('momo'),
+            child: _isLoading
+                ? const SizedBox(
+                    height: 18, width: 18,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white))
+                : const Text("I've Sent Payment"),
+          ),
+        ],
+      );
+    }
+
+    return AlertDialog(
+      title: const Text('Pay Your Driver'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (fareText.isNotEmpty)
+            Text('Fare: $fareText',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    )),
+          const SizedBox(height: 12),
+          const Text('How would you like to pay?'),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _isLoading ? null : () => _confirm('cash'),
+              icon: const Icon(Icons.payments_outlined),
+              label: const Text('Pay Cash'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _isLoading
+                  ? null
+                  : () => setState(() => _showMomoStep = true),
+              icon: const Icon(Icons.phone_android),
+              label: const Text('Pay with Mobile Money'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

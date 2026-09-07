@@ -5,13 +5,7 @@ import '../../../core/storage/token_storage.dart';
 import '../data/auth_repository.dart';
 import '../data/auth_session.dart';
 
-enum AuthStatus {
-  /// Still checking secure storage for a saved session. The router keeps
-  /// the user on the splash screen during this state.
-  unknown,
-  authenticated,
-  unauthenticated,
-}
+enum AuthStatus { unknown, authenticated, unauthenticated }
 
 class AuthState {
   const AuthState({this.status = AuthStatus.unknown, this.session});
@@ -27,35 +21,57 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> _restore() async {
-    final repository = ref.read(authRepositoryProvider);
-    final session = await repository.restoreSession();
+    final session = await ref.read(authRepositoryProvider).restoreSession();
     state = AuthState(
-      status: session != null
-          ? AuthStatus.authenticated
-          : AuthStatus.unauthenticated,
+      status: session != null ? AuthStatus.authenticated : AuthStatus.unauthenticated,
       session: session,
     );
   }
 
-  Future<void> requestOtp({
+  Future<void> register({
     required String phoneNumber,
     required String name,
-    required String role,
-  }) {
-    return ref.read(authRepositoryProvider).requestOtp(
-        phoneNumber: phoneNumber, name: name, role: role);
+    required String password,
+  }) async {
+    final session = await ref.read(authRepositoryProvider).register(
+          phoneNumber: phoneNumber,
+          name: name,
+          password: password,
+        );
+    state = AuthState(status: AuthStatus.authenticated, session: session);
   }
 
-  /// [pin] is only used by the admin portal build - left null elsewhere.
-  Future<void> verifyOtp({
+  Future<void> login({
     required String phoneNumber,
-    required String otp,
-    String? pin,
+    required String password,
   }) async {
-    final session = await ref
-        .read(authRepositoryProvider)
-        .verifyOtp(phoneNumber: phoneNumber, otp: otp, pin: pin);
+    final session = await ref.read(authRepositoryProvider).login(
+          phoneNumber: phoneNumber,
+          password: password,
+        );
     state = AuthState(status: AuthStatus.authenticated, session: session);
+  }
+
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    await ref.read(authRepositoryProvider).changePassword(
+          oldPassword: oldPassword,
+          newPassword: newPassword,
+        );
+    // Update session to clear mustChangePassword
+    if (state.session != null) {
+      state = AuthState(
+        status: AuthStatus.authenticated,
+        session: AuthSession(
+          userId: state.session!.userId,
+          role: state.session!.role,
+          name: state.session!.name,
+          mustChangePassword: false,
+        ),
+      );
+    }
   }
 
   Future<void> logout() async {
@@ -75,9 +91,10 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 });
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  final storage = ref.watch(tokenStorageProvider);
-  return AuthRepository(apiClient, storage);
+  return AuthRepository(
+    ref.watch(apiClientProvider),
+    ref.watch(tokenStorageProvider),
+  );
 });
 
 final authProvider = NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);

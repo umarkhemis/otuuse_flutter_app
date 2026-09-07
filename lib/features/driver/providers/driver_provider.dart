@@ -16,6 +16,7 @@ class DriverState {
     this.errorMessage,
     this.completedRideId,
     this.locationError,
+    this.walletBalanceUgx = 0,
   });
 
   final bool isOnline;
@@ -24,9 +25,8 @@ class DriverState {
   final bool isPerformingAction;
   final String? errorMessage;
   final String? completedRideId;
-
-  /// Set if GPS permission was denied - shown to driver so they know why.
   final String? locationError;
+  final int walletBalanceUgx;
 
   DriverState copyWith({
     bool? isOnline,
@@ -40,6 +40,7 @@ class DriverState {
     bool clearCompletedRide = false,
     String? locationError,
     bool clearLocationError = false,
+    int? walletBalanceUgx,
   }) {
     return DriverState(
       isOnline: isOnline ?? this.isOnline,
@@ -54,6 +55,7 @@ class DriverState {
       locationError: clearLocationError
           ? null
           : (locationError ?? this.locationError),
+      walletBalanceUgx: walletBalanceUgx ?? this.walletBalanceUgx,
     );
   }
 }
@@ -68,13 +70,20 @@ class DriverNotifier extends Notifier<DriverState> {
       _pollTimer?.cancel();
       _locationTimer?.cancel();
     });
+    // Fetch wallet balance on load
+    Future.microtask(_fetchWalletBalance);
     return const DriverState();
   }
 
   DriverRepository get _repo =>
       DriverRepository(ref.read(apiClientProvider));
 
-  // ── Availability ──────────────────────────────────────────────────────────
+  Future<void> _fetchWalletBalance() async {
+    try {
+      final balance = await _repo.getWalletBalance();
+      state = state.copyWith(walletBalanceUgx: balance);
+    } catch (_) {}
+  }
 
   Future<void> toggleAvailability() async {
     if (state.isTogglingAvailability) return;
@@ -91,6 +100,7 @@ class DriverNotifier extends Notifier<DriverState> {
       if (goingOnline) {
         _startPolling();
         await _startLocationTracking();
+        await _fetchWalletBalance();
       } else {
         _stopPolling();
         _stopLocationTracking();
@@ -103,32 +113,21 @@ class DriverNotifier extends Notifier<DriverState> {
     }
   }
 
-  // ── GPS location tracking ─────────────────────────────────────────────────
-
   Future<void> _startLocationTracking() async {
-    // Check / request permission
     LocationPermission permission = await Geolocator.checkPermission();
-
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
-
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
-      final msg = permission == LocationPermission.deniedForever
-          ? 'Location permission permanently denied. '
-            'Enable it in your device settings to improve dispatch accuracy.'
-          : 'Location permission denied. '
-            'Your location won\'t be sent to passengers.';
-      state = state.copyWith(locationError: msg);
-      // Don't go offline - driver can still work, just without GPS
+      state = state.copyWith(
+        locationError: permission == LocationPermission.deniedForever
+            ? 'Location permission permanently denied. Enable in settings.'
+            : 'Location permission denied. Dispatch accuracy reduced.',
+      );
       return;
     }
-
-    // Send current position immediately so dispatch can find the driver right away
     await _sendCurrentLocation();
-
-    // Then refresh every 30 seconds while online
     _locationTimer?.cancel();
     _locationTimer = Timer.periodic(
       const Duration(seconds: 30),
@@ -147,21 +146,16 @@ class DriverNotifier extends Notifier<DriverState> {
       await _repo.updateLocation(
         latitude: position.latitude,
         longitude: position.longitude,
-        // position.speed is m/s; convert to km/h, clamp negatives to 0
         speedKmh: (position.speed * 3.6).clamp(0.0, 300.0),
         accuracyMeters: position.accuracy,
       );
-    } catch (_) {
-      // Silent - a missed update doesn't break anything
-    }
+    } catch (_) {}
   }
 
   void _stopLocationTracking() {
     _locationTimer?.cancel();
     _locationTimer = null;
   }
-
-  // ── Ride polling ──────────────────────────────────────────────────────────
 
   void _startPolling() {
     _pollTimer?.cancel();
@@ -187,22 +181,18 @@ class DriverNotifier extends Notifier<DriverState> {
     } catch (_) {}
   }
 
-  // ── Ride actions ──────────────────────────────────────────────────────────
-
   Future<void> performAction(String action) async {
     final ride = state.activeRide;
     if (ride == null || state.isPerformingAction) return;
-
     final rideId = ride.id;
     state = state.copyWith(isPerformingAction: true, clearError: true);
-
     try {
       await _repo.performAction(rideId, action);
       await _fetchActiveRide();
       state = state.copyWith(isPerformingAction: false);
-
       if (action == 'complete') {
         state = state.copyWith(completedRideId: rideId);
+        await _fetchWalletBalance(); // refresh after commission deducted
       }
     } catch (e) {
       state = state.copyWith(

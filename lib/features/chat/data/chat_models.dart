@@ -63,7 +63,6 @@ class RideStatusResponse {
       );
 }
 
-/// Returned by GET /chat/delivery-status/{delivery_id}.
 class DeliveryStatusResponse {
   const DeliveryStatusResponse({
     required this.status,
@@ -76,11 +75,7 @@ class DeliveryStatusResponse {
   final String status;
   final String? adminReply;
   final String? repliedAt;
-
-  /// Photo of item uploaded by passenger.
   final String? passengerPhotoUrl;
-
-  /// Photo uploaded by admin (e.g. proof of pickup/delivery).
   final String? adminPhotoUrl;
 
   bool get hasReply => adminReply != null;
@@ -129,8 +124,6 @@ class ChatTurn {
   final String? driverName;
   final String? driverPhone;
   final String? driverPlate;
-
-  /// URL of a photo attached to this message.
   final String? photoUrl;
 
   ChatTurn copyWith({

@@ -35,18 +35,10 @@ class ChatRepository {
     }
   }
 
-  /// Uploads a photo of the delivery item and returns the public URL.
-  Future<String> uploadDeliveryPhoto(
-    String deliveryId,
-    List<int> bytes,
-    String filename,
-  ) async {
+  Future<String> uploadDeliveryPhoto(String deliveryId, List<int> bytes, String filename) async {
     try {
       final formData = FormData.fromMap({
-        'file': MultipartFile.fromBytes(
-          bytes,
-          filename: filename,
-        ),
+        'file': MultipartFile.fromBytes(bytes, filename: filename),
       });
       final response = await _apiClient.dio.post(
         '/chat/delivery/$deliveryId/photo',
@@ -54,6 +46,19 @@ class ChatRepository {
         options: Options(contentType: 'multipart/form-data'),
       );
       return response.data['url'] as String;
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  /// Passenger confirms they have paid the driver.
+  /// [paymentMethod] is 'cash' or 'momo'.
+  /// This triggers commission deduction from driver's wallet.
+  Future<void> confirmPayment(String rideId, String paymentMethod) async {
+    try {
+      await _apiClient.dio.post('/rides/$rideId/confirm-payment', data: {
+        'payment_method': paymentMethod,
+      });
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }

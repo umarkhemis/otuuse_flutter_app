@@ -14,16 +14,30 @@ class ChatState {
     this.errorMessage,
     this.completedRideId,
     this.activeDeliveryId,
+    this.pendingPaymentRideId,
+    this.pendingPaymentDriverPhone,
+    this.pendingPaymentFareUgx,
   });
 
   final List<ChatTurn> turns;
   final bool isSending;
   final bool isUploadingPhoto;
   final String? errorMessage;
+
+  /// Set after payment confirmed → triggers rating dialog.
   final String? completedRideId;
 
-  /// Set when a delivery is created - shows the attachment button.
+  /// Set when delivery is active → shows attachment button.
   final String? activeDeliveryId;
+
+  /// Set when ride completes → triggers payment dialog.
+  final String? pendingPaymentRideId;
+
+  /// Driver phone shown when passenger chooses MoMo payment.
+  final String? pendingPaymentDriverPhone;
+
+  /// Fare amount shown in payment dialog.
+  final int? pendingPaymentFareUgx;
 
   ChatState copyWith({
     List<ChatTurn>? turns,
@@ -34,6 +48,10 @@ class ChatState {
     bool clearCompletedRide = false,
     String? activeDeliveryId,
     bool clearActiveDelivery = false,
+    String? pendingPaymentRideId,
+    bool clearPendingPayment = false,
+    String? pendingPaymentDriverPhone,
+    int? pendingPaymentFareUgx,
   }) {
     return ChatState(
       turns: turns ?? this.turns,
@@ -42,6 +60,9 @@ class ChatState {
       errorMessage: errorMessage,
       completedRideId: clearCompletedRide ? null : (completedRideId ?? this.completedRideId),
       activeDeliveryId: clearActiveDelivery ? null : (activeDeliveryId ?? this.activeDeliveryId),
+      pendingPaymentRideId: clearPendingPayment ? null : (pendingPaymentRideId ?? this.pendingPaymentRideId),
+      pendingPaymentDriverPhone: clearPendingPayment ? null : (pendingPaymentDriverPhone ?? this.pendingPaymentDriverPhone),
+      pendingPaymentFareUgx: clearPendingPayment ? null : (pendingPaymentFareUgx ?? this.pendingPaymentFareUgx),
     );
   }
 }
@@ -70,13 +91,11 @@ class ChatNotifier extends Notifier<ChatState> {
     final authState = ref.read(authProvider);
     final name = authState.session?.name ?? '';
     final hour = DateTime.now().hour;
-    final greeting =
-        hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    final greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
     final nameClause = name.isNotEmpty ? ', $name' : '';
     return ChatTurn(
       role: ChatTurnRole.agent,
-      text: '$greeting$nameClause! 👋 Where would you like to go today, '
-          'or what would you like delivered?',
+      text: '$greeting$nameClause! 👋 Where would you like to go today, or what would you like delivered?',
     );
   }
 
@@ -153,16 +172,12 @@ class ChatNotifier extends Notifier<ChatState> {
       state = state.copyWith(
         turns: [
           ...state.turns,
-          ChatTurn(
-            role: ChatTurnRole.user,
-            text: 'Photo attached',
-            photoUrl: url,
-          ),
+          ChatTurn(role: ChatTurnRole.user, text: 'Photo attached', photoUrl: url),
         ],
         isUploadingPhoto: false,
       );
     } catch (e) {
-      state = state.copyWith(isUploadingPhoto: false, errorMessage: 'Photo upload failed: $e');
+      state = state.copyWith(isUploadingPhoto: false, errorMessage: 'Photo upload failed');
     }
   }
 
@@ -205,67 +220,10 @@ class ChatNotifier extends Notifier<ChatState> {
         if (_searchingTurnIndex >= 0 && _searchingTurnIndex < updatedTurns.length) {
           updatedTurns[_searchingTurnIndex] = ChatTurn(
             role: ChatTurnRole.agent,
-            text: "Sorry, we couldn't find a driver right now. Please try again.",
+            text: "Sorry, we couldn't find a driver. Please try again.",
           );
         }
         state = state.copyWith(turns: updatedTurns);
-      }
-    } catch (_) {}
-  }
-
-  // ── Delivery polling ──────────────────────────────────────────────────────
-
-  void _startDeliveryPolling(String deliveryId) {
-    _deliveryTimer?.cancel();
-    _pollingDeliveryId = deliveryId;
-    _lastSeenReplyAt = null;
-    _lastSeenAdminPhotoUrl = null;
-    _deliveryTimer = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) => _pollDeliveryStatus(),
-    );
-  }
-
-  Future<void> _pollDeliveryStatus() async {
-    final deliveryId = _pollingDeliveryId;
-    if (deliveryId == null) return;
-    try {
-      final status = await _repo.getDeliveryStatus(deliveryId);
-
-      // New text reply from admin
-      if (status.hasReply &&
-          status.repliedAt != null &&
-          status.repliedAt != _lastSeenReplyAt) {
-        _lastSeenReplyAt = status.repliedAt;
-        state = state.copyWith(
-          turns: [
-            ...state.turns,
-            ChatTurn(role: ChatTurnRole.agent, text: status.adminReply!),
-          ],
-        );
-      }
-
-      // Admin uploaded a photo
-      if (status.adminPhotoUrl != null &&
-          status.adminPhotoUrl != _lastSeenAdminPhotoUrl) {
-        _lastSeenAdminPhotoUrl = status.adminPhotoUrl;
-        state = state.copyWith(
-          turns: [
-            ...state.turns,
-            ChatTurn(
-              role: ChatTurnRole.agent,
-              text: 'Photo from our team:',
-              photoUrl: status.adminPhotoUrl,
-            ),
-          ],
-        );
-      }
-
-      if (status.isClosed) {
-        _deliveryTimer?.cancel();
-        _deliveryTimer = null;
-        _pollingDeliveryId = null;
-        state = state.copyWith(clearActiveDelivery: true);
       }
     } catch (_) {}
   }
@@ -280,13 +238,72 @@ class ChatNotifier extends Notifier<ChatState> {
         if (status.isCompleted) {
           _completionTimer?.cancel();
           _completionTimer = null;
-          state = state.copyWith(completedRideId: rideId);
+          // Show PAYMENT dialog first, then rating after payment confirmed
+          state = state.copyWith(
+            pendingPaymentRideId: rideId,
+            pendingPaymentDriverPhone: status.driverPhone,
+            pendingPaymentFareUgx: status.fareUgx,
+          );
         } else if (status.isCancelled) {
           _completionTimer?.cancel();
           _completionTimer = null;
         }
       } catch (_) {}
     });
+  }
+
+  // ── Payment confirmation ──────────────────────────────────────────────────
+
+  Future<void> confirmPayment(String paymentMethod) async {
+    final rideId = state.pendingPaymentRideId;
+    if (rideId == null) return;
+    try {
+      await _repo.confirmPayment(rideId, paymentMethod);
+    } catch (_) {}
+    // Show rating dialog after payment confirmed
+    state = state.copyWith(
+      clearPendingPayment: true,
+      completedRideId: rideId,
+    );
+  }
+
+  // ── Delivery polling ──────────────────────────────────────────────────────
+
+  void _startDeliveryPolling(String deliveryId) {
+    _deliveryTimer?.cancel();
+    _pollingDeliveryId = deliveryId;
+    _lastSeenReplyAt = null;
+    _lastSeenAdminPhotoUrl = null;
+    _deliveryTimer = Timer.periodic(const Duration(seconds: 15), (_) => _pollDeliveryStatus());
+  }
+
+  Future<void> _pollDeliveryStatus() async {
+    final deliveryId = _pollingDeliveryId;
+    if (deliveryId == null) return;
+    try {
+      final status = await _repo.getDeliveryStatus(deliveryId);
+      if (status.hasReply && status.repliedAt != null && status.repliedAt != _lastSeenReplyAt) {
+        _lastSeenReplyAt = status.repliedAt;
+        state = state.copyWith(
+          turns: [...state.turns, ChatTurn(role: ChatTurnRole.agent, text: status.adminReply!)],
+        );
+      }
+      if (status.adminPhotoUrl != null && status.adminPhotoUrl != _lastSeenAdminPhotoUrl) {
+        _lastSeenAdminPhotoUrl = status.adminPhotoUrl;
+        state = state.copyWith(
+          turns: [
+            ...state.turns,
+            ChatTurn(role: ChatTurnRole.agent, text: 'Photo from our team:', photoUrl: status.adminPhotoUrl),
+          ],
+        );
+      }
+      if (status.isClosed) {
+        _deliveryTimer?.cancel();
+        _deliveryTimer = null;
+        _pollingDeliveryId = null;
+        state = state.copyWith(clearActiveDelivery: true);
+      }
+    } catch (_) {}
   }
 
   // ── Fare card ─────────────────────────────────────────────────────────────

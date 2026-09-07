@@ -11,49 +11,52 @@ class AuthRepository {
   final ApiClient _apiClient;
   final TokenStorage _tokenStorage;
 
-  Future<void> requestOtp({
+  /// Passenger self-registration.
+  Future<AuthSession> register({
     required String phoneNumber,
     required String name,
-    required String role,
+    required String password,
   }) async {
     try {
-      await _apiClient.dio.post('/auth/request-otp', data: {
+      final response = await _apiClient.dio.post('/auth/register', data: {
         'phone_number': phoneNumber,
         'name': name,
-        'role': role,
+        'password': password,
       });
+      return _saveAndReturn(response.data);
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }
   }
 
-  /// [pin] is only meaningful for admin accounts.
-  Future<AuthSession> verifyOtp({
+  /// Universal login for passengers, drivers and admins.
+  Future<AuthSession> login({
     required String phoneNumber,
-    required String otp,
-    String? pin,
+    required String password,
   }) async {
     try {
-      final response = await _apiClient.dio.post('/auth/verify-otp', data: {
+      final response = await _apiClient.dio.post('/auth/login', data: {
         'phone_number': phoneNumber,
-        'otp': otp,
-        'pin': pin,
+        'password': password,
       });
-      final data = response.data;
-      final roleStr = data['role'] as String;
-      final name    = data['name'] as String? ?? '';
-      await _tokenStorage.saveTokens(
-        accessToken:  data['access_token']  as String,
-        refreshToken: data['refresh_token'] as String,
-        userId:       data['user_id']       as String,
-        role:         roleStr,
-        name:         name,
-      );
-      return AuthSession(
-        userId: data['user_id'] as String,
-        role:   AuthSession.roleFromString(roleStr),
-        name:   name,
-      );
+      return _saveAndReturn(response.data);
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  /// Change password - required for drivers on first login.
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await _apiClient.dio.post('/auth/change-password', data: {
+        'old_password': oldPassword,
+        'new_password': newPassword,
+      });
+      // Clear the flag locally after successful change
+      await _tokenStorage.saveMustChangePassword(false);
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }
@@ -72,14 +75,70 @@ class AuthRepository {
 
   Future<AuthSession?> restoreSession() async {
     final accessToken = await _tokenStorage.getAccessToken();
-    final role        = await _tokenStorage.getRole();
-    final userId      = await _tokenStorage.getUserId();
-    final name        = await _tokenStorage.getName() ?? '';
+    final role = await _tokenStorage.getRole();
+    final userId = await _tokenStorage.getUserId();
+    final name = await _tokenStorage.getName() ?? '';
+    final mustChange = await _tokenStorage.getMustChangePassword();
     if (accessToken == null || role == null || userId == null) return null;
     return AuthSession(
       userId: userId,
-      role:   AuthSession.roleFromString(role),
-      name:   name,
+      role: AuthSession.roleFromString(role),
+      name: name,
+      mustChangePassword: mustChange,
     );
   }
+
+  // ── Internal helpers ───────────────────────────────────────────────────────
+
+  Future<AuthSession> _saveAndReturn(dynamic responseData) async {
+    final data = responseData as Map<String, dynamic>;
+    final roleStr = data['role'] as String;
+    final name = data['name'] as String? ?? '';
+    final mustChange = data['must_change_password'] as bool? ?? false;
+
+    await _tokenStorage.saveTokens(
+      accessToken: data['access_token'] as String,
+      refreshToken: data['refresh_token'] as String,
+      userId: data['user_id'] as String,
+      role: roleStr,
+      name: name,
+      mustChangePassword: mustChange,
+    );
+
+    return AuthSession(
+      userId: data['user_id'] as String,
+      role: AuthSession.roleFromString(roleStr),
+      name: name,
+      mustChangePassword: mustChange,
+    );
+  }
+
+  /// Returns the 6-digit reset code shown to the user on-screen.
+  Future<String> forgotPassword(String phoneNumber) async {
+    try {
+      final response = await _apiClient.dio.post('/auth/forgot-password', data: {
+        'phone_number': phoneNumber,
+      });
+      return (response.data['code'] as String?) ?? '';
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  Future<void> resetPassword({
+    required String phoneNumber,
+    required String code,
+    required String newPassword,
+  }) async {
+    try {
+      await _apiClient.dio.post('/auth/reset-password', data: {
+        'phone_number': phoneNumber,
+        'code': code,
+        'new_password': newPassword,
+      });
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
 }

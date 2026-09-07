@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/providers/auth_provider.dart';
@@ -64,6 +66,7 @@ class AdminState {
 }
 
 class AdminNotifier extends Notifier<AdminState> {
+  Timer? _refreshTimer;
   @override
   AdminState build() {
     Future.microtask(() {
@@ -71,6 +74,12 @@ class AdminNotifier extends Notifier<AdminState> {
       loadDrivers();
       loadDeliveries();
     });
+    // Auto-refresh deliveries every 30 seconds so new requests appear instantly
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      loadDeliveries();
+      loadDashboard();
+    });
+    ref.onDispose(() => _refreshTimer?.cancel());
     return const AdminState(
       isLoadingStats: true,
       isLoadingDrivers: true,

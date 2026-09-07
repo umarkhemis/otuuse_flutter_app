@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/providers/auth_provider.dart';
@@ -57,6 +58,10 @@ class DriverHomeScreen extends ConsumerWidget {
                     style: TextStyle(color: Colors.red.shade900),
                   ),
                 ),
+
+              // ── Wallet balance card ──────────────────────────────────────
+              _WalletCard(state: state),
+              const SizedBox(height: 12),
               _AvailabilityCard(state: state),
               if (state.locationError != null) ...[
                 const SizedBox(height: 8),
