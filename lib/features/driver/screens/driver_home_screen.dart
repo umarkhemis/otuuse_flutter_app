@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../rating/screens/rating_dialog.dart';
 import '../data/driver_models.dart';
+import '../data/driver_repository.dart';
 import '../providers/driver_provider.dart';
 
 class DriverHomeScreen extends ConsumerWidget {
@@ -502,4 +503,237 @@ class _ButtonSpinner extends StatelessWidget {
           color: Colors.white,
         ),
       );
+}
+
+// ── Wallet card ───────────────────────────────────────────────────────────────
+
+class _WalletCard extends ConsumerWidget {
+  const _WalletCard({required this.state});
+  final DriverState state;
+
+  Color _balanceColor(int balance) {
+    if (balance < 2000) return Colors.red.shade700;
+    if (balance < 5000) return Colors.orange.shade700;
+    return Colors.green.shade700;
+  }
+
+  String _fmt(int n) {
+    final s = n.toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      final fromEnd = s.length - i;
+      buf.write(s[i]);
+      if (fromEnd > 1 && fromEnd % 3 == 1) buf.write(',');
+    }
+    return buf.toString();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final balance = state.walletBalanceUgx;
+    final color = _balanceColor(balance);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.account_balance_wallet_outlined, size: 18, color: color),
+              const SizedBox(width: 6),
+              Text('Platform Wallet',
+                  style: Theme.of(context).textTheme.labelLarge),
+              const Spacer(),
+              Text('UGX ${_fmt(balance)}',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold, color: color)),
+            ]),
+            if (balance < 2000) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(6)),
+                child: const Text('Low balance - top up to stay active',
+                    style: TextStyle(
+                        color: Colors.red,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+              ),
+            ] else if (balance < 5000) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                    color: Colors.orange.shade50,
+                    borderRadius: BorderRadius.circular(6)),
+                child: const Text('Balance running low - consider topping up',
+                    style: TextStyle(color: Colors.orange, fontSize: 12)),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _showWithdrawDialog(context, ref, balance),
+                  icon: const Icon(Icons.arrow_upward, size: 16),
+                  label: const Text('Withdraw'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _topUp(context, ref),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Top Up'),
+                ),
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _topUp(BuildContext context, WidgetRef ref) async {
+    final ctrl = TextEditingController();
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Top Up Wallet'),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+              labelText: 'Amount (UGX)',
+              helperText: 'Minimum 1,000 UGX',
+              border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              final v = int.tryParse(ctrl.text);
+              if (v != null && v >= 1000) Navigator.pop(ctx, v);
+            },
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (amount == null || !context.mounted) return;
+    try {
+      final repo = DriverRepository(ref.read(apiClientProvider));
+      final result = await repo.initiatWalletTopup(amount);
+      final url = result['redirect_url'] as String?;
+      if (url != null && context.mounted) {
+        await launchUrl(Uri.parse(url),
+            mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Top-up failed: $e')));
+      }
+    }
+  }
+
+  void _showWithdrawDialog(
+      BuildContext context, WidgetRef ref, int maxAmount) {
+    final amountCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          String? error;
+          bool sending = false;
+          return AlertDialog(
+            title: const Text('Withdraw Earnings'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: amountCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                      labelText: 'Amount (UGX)',
+                      helperText: 'Minimum 5,000 UGX',
+                      border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                      labelText: 'Phone (optional)',
+                      helperText: 'Leave blank to use registered number',
+                      border: OutlineInputBorder()),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(error!,
+                      style: TextStyle(
+                          color: Colors.red.shade700, fontSize: 12)),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel')),
+              FilledButton(
+                onPressed: sending
+                    ? null
+                    : () async {
+                        final amount = int.tryParse(amountCtrl.text);
+                        if (amount == null || amount < 5000) {
+                          setState(() => error = 'Minimum 5,000 UGX');
+                          return;
+                        }
+                        if (amount > maxAmount) {
+                          setState(() => error = 'Exceeds your balance');
+                          return;
+                        }
+                        setState(() => sending = true);
+                        try {
+                          final repo = DriverRepository(
+                              ref.read(apiClientProvider));
+                          final phone = phoneCtrl.text.trim().isEmpty
+                              ? null
+                              : phoneCtrl.text.trim();
+                          await repo.withdrawFromWallet(amount, phone);
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'Withdrawal initiated successfully')));
+                          }
+                        } catch (e) {
+                          setState(() {
+                            sending = false;
+                            error = e
+                                .toString()
+                                .replaceAll('Exception: ', '');
+                          });
+                        }
+                      },
+                child: sending
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Text('Withdraw'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }

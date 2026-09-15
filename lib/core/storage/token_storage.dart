@@ -12,12 +12,13 @@ class TokenStorage {
 
   static final _cache = <String, String?>{};
 
-  static const _accessKey     = 'access_token';
-  static const _refreshKey    = 'refresh_token';
-  static const _userIdKey     = 'user_id';
-  static const _userRoleKey   = 'user_role';
-  static const _userNameKey   = 'user_name';
-  static const _mustChangeKey = 'must_change_password';
+  static const _accessKey      = 'access_token';
+  static const _refreshKey     = 'refresh_token';
+  static const _userIdKey      = 'user_id';
+  static const _userRoleKey    = 'user_role';
+  static const _userNameKey    = 'user_name';
+  static const _mustChangeKey  = 'must_change_password';
+  static const _superAdminKey  = 'is_super_admin';
 
   Future<String?> getAccessToken() async {
     try { return await _storage.read(key: _accessKey) ?? _cache[_accessKey]; }
@@ -57,6 +58,13 @@ class TokenStorage {
     catch (_) {}
   }
 
+  Future<bool> getIsSuperAdmin() async {
+    try {
+      final val = await _storage.read(key: _superAdminKey) ?? _cache[_superAdminKey];
+      return val == 'true';
+    } catch (_) { return _cache[_superAdminKey] == 'true'; }
+  }
+
   Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
@@ -64,6 +72,7 @@ class TokenStorage {
     required String role,
     String name = '',
     bool mustChangePassword = false,
+    bool isSuperAdmin = false,
   }) async {
     _cache[_accessKey]     = accessToken;
     _cache[_refreshKey]    = refreshToken;
@@ -71,6 +80,7 @@ class TokenStorage {
     _cache[_userRoleKey]   = role;
     _cache[_userNameKey]   = name;
     _cache[_mustChangeKey] = mustChangePassword.toString();
+    _cache[_superAdminKey] = isSuperAdmin.toString();
     try {
       await Future.wait([
         _storage.write(key: _accessKey,     value: accessToken),
@@ -79,6 +89,7 @@ class TokenStorage {
         _storage.write(key: _userRoleKey,   value: role),
         _storage.write(key: _userNameKey,   value: name),
         _storage.write(key: _mustChangeKey, value: mustChangePassword.toString()),
+        _storage.write(key: _superAdminKey, value: isSuperAdmin.toString()),
       ]);
     } catch (_) {}
   }

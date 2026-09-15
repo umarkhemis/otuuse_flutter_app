@@ -79,12 +79,14 @@ class AuthRepository {
     final userId = await _tokenStorage.getUserId();
     final name = await _tokenStorage.getName() ?? '';
     final mustChange = await _tokenStorage.getMustChangePassword();
+    final isSuperAdmin = await _tokenStorage.getIsSuperAdmin();
     if (accessToken == null || role == null || userId == null) return null;
     return AuthSession(
       userId: userId,
       role: AuthSession.roleFromString(role),
       name: name,
       mustChangePassword: mustChange,
+      isSuperAdmin: isSuperAdmin,
     );
   }
 
@@ -95,6 +97,7 @@ class AuthRepository {
     final roleStr = data['role'] as String;
     final name = data['name'] as String? ?? '';
     final mustChange = data['must_change_password'] as bool? ?? false;
+    final isSuperAdmin = data['is_super_admin'] as bool? ?? false;
 
     await _tokenStorage.saveTokens(
       accessToken: data['access_token'] as String,
@@ -103,6 +106,7 @@ class AuthRepository {
       role: roleStr,
       name: name,
       mustChangePassword: mustChange,
+      isSuperAdmin: isSuperAdmin,
     );
 
     return AuthSession(
@@ -110,6 +114,7 @@ class AuthRepository {
       role: AuthSession.roleFromString(roleStr),
       name: name,
       mustChangePassword: mustChange,
+      isSuperAdmin: isSuperAdmin,
     );
   }
 

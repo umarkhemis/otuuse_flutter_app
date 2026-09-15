@@ -18,6 +18,12 @@ class AdminHomeScreen extends ConsumerWidget {
         appBar: AppBar(
           title: const Text('Otuuse Admin'),
           actions: [
+            if (ref.watch(authProvider).session?.isSuperAdmin == true)
+              IconButton(
+                icon: const Icon(Icons.admin_panel_settings_outlined),
+                tooltip: 'Create Admin',
+                onPressed: () => _showCreateAdminDialog(context, ref),
+              ),
             IconButton(
               icon: const Icon(Icons.refresh),
               tooltip: 'Refresh',
@@ -923,3 +929,89 @@ class _DeliveryReplySheetState extends State<_DeliveryReplySheet> {
     );
   }
 }
+
+void _showCreateAdminDialog(BuildContext context, WidgetRef ref) {
+  final nameCtrl = TextEditingController();
+  final phoneCtrl = TextEditingController();
+  final passCtrl = TextEditingController(text: 'Admin@2026');
+  showDialog(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        bool sending = false;
+        String? error;
+        return AlertDialog(
+          title: const Text('Create Admin Account'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Full name', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                    labelText: 'Phone number (e.g. +256...)',
+                    border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: passCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Initial password',
+                    helperText: 'They must change it on first login',
+                    border: OutlineInputBorder()),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            FilledButton(
+              onPressed: sending ? null : () async {
+                if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
+                  setState(() => error = 'Name and phone are required');
+                  return;
+                }
+                setState(() { sending = true; error = null; });
+                try {
+                  final client = ref.read(apiClientProvider);
+                  await client.dio.post('/admin/create-admin', data: {
+                    'name': nameCtrl.text.trim(),
+                    'phone_number': phoneCtrl.text.trim(),
+                    'initial_password': passCtrl.text,
+                  });
+                  if (ctx.mounted) {
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Admin account created for ${nameCtrl.text}')),
+                    );
+                  }
+                } catch (e) {
+                  setState(() {
+                    sending = false;
+                    error = e.toString().replaceAll('Exception: ', '');
+                  });
+                }
+              },
+              child: sending
+                  ? const SizedBox(height: 18, width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('Create'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+

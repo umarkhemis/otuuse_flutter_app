@@ -88,6 +88,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
+
+  void _showPaymentDialog({
+    required String rideId,
+    String? driverPhone,
+    int? fareUgx,
+  }) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _PaymentDialog(
+        rideId: rideId,
+        driverPhone: driverPhone,
+        fareUgx: fareUgx,
+        ref: ref,
+        formatUgx: _formatUgx,
+      ),
+    );
+  }
+
   void _confirmClearHistory() {
     showDialog(
       context: context,
