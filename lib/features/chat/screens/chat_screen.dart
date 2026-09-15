@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/api/api_client.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../rating/screens/rating_dialog.dart';
-import '../../wallet/providers/wallet_provider.dart';
-import '../../wallet/screens/wallet_sheet.dart';
 import '../data/chat_models.dart';
 import '../providers/chat_provider.dart';
 
@@ -47,26 +47,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _pickPhoto() async {
-    final source = await _showPhotoSourceSheet();
-    if (source == null) return;
-
-    final XFile? image = await _imagePicker.pickImage(
-      source: source,
-      maxWidth: 1200,
-      maxHeight: 1200,
-      imageQuality: 85,
-    );
-    if (image == null || !mounted) return;
-
-    final bytes = await image.readAsBytes();
-    await ref.read(chatProvider.notifier).uploadDeliveryPhoto(
-          bytes,
-          image.name.isNotEmpty ? image.name : 'delivery_photo.jpg',
-        );
-  }
-
-  Future<ImageSource?> _showPhotoSourceSheet() async {
-    return showModalBottomSheet<ImageSource>(
+    final source = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(
@@ -86,8 +67,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       ),
     );
+    if (source == null) return;
+    final XFile? image = await _imagePicker.pickImage(
+      source: source,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 85,
+    );
+    if (image == null || !mounted) return;
+    final bytes = await image.readAsBytes();
+    await ref.read(chatProvider.notifier).uploadDeliveryPhoto(
+          bytes,
+          image.name.isNotEmpty ? image.name : 'delivery_photo.jpg',
+        );
   }
-
 
   void _showPaymentDialog({
     required String rideId,
@@ -114,13 +107,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         title: const Text('Clear chat'),
         content: const Text('This will delete all messages and start fresh.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
               ref.read(chatProvider.notifier).clearHistory();
             },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error),
             child: const Text('Clear'),
           ),
         ],
@@ -142,23 +139,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final chatState = ref.watch(chatProvider);
-    final walletState = ref.watch(walletProvider);
 
     ref.listen(chatProvider, (previous, next) {
       if (next.turns.length != previous?.turns.length) _scrollToBottom();
 
-      // Payment dialog: show BEFORE rating when ride completes
-      if (next.pendingPaymentRideId != null && previous?.pendingPaymentRideId == null) {
+      if (next.pendingPaymentRideId != null &&
+          previous?.pendingPaymentRideId == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _showPaymentDialog(
-            rideId: next.pendingPaymentRideId!,
-            driverPhone: next.pendingPaymentDriverPhone,
-            fareUgx: next.pendingPaymentFareUgx,
-          );
+          if (mounted) {
+            _showPaymentDialog(
+              rideId: next.pendingPaymentRideId!,
+              driverPhone: next.pendingPaymentDriverPhone,
+              fareUgx: next.pendingPaymentFareUgx,
+            );
+          }
         });
       }
 
-      // Rating dialog: show AFTER payment confirmed
       if (next.completedRideId != null && previous?.completedRideId == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           await showRatingDialog(
@@ -176,38 +173,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       appBar: AppBar(
         title: const Text('Otuuse Transport'),
         actions: [
-          // Wallet balance chip
-          InkWell(
-            onTap: () => showWalletSheet(context),
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.6),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.account_balance_wallet_outlined,
-                      size: 15, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 4),
-                  walletState.isLoadingBalance
-                      ? const SizedBox(width: 12, height: 12,
-                          child: CircularProgressIndicator(strokeWidth: 1.5))
-                      : Text(
-                          walletState.balanceUgx != null
-                              ? 'UGX ${_formatUgx(walletState.balanceUgx!)}'
-                              : '—',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.primary),
-                        ),
-                ],
-              ),
-            ),
-          ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
             tooltip: 'Clear chat',
@@ -241,8 +206,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   return _ChatBubble(
                     turn: turn,
                     isSending: chatState.isSending,
-                    onRespond: (confirmed) =>
-                        ref.read(chatProvider.notifier).respondToFareQuote(index, confirmed),
+                    onRespond: (confirmed) => ref
+                        .read(chatProvider.notifier)
+                        .respondToFareQuote(index, confirmed),
                   );
                 },
               ),
@@ -253,8 +219,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SizedBox(height: 18, width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
                     if (chatState.isUploadingPhoto) ...[
                       const SizedBox(width: 8),
                       Text('Uploading photo...',
@@ -267,17 +236,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               child: Row(
                 children: [
-                  // Attachment button - only shown when delivery is active
                   if (chatState.activeDeliveryId != null)
                     IconButton(
                       icon: Icon(
                         Icons.attach_file,
                         color: chatState.isUploadingPhoto
-                            ? Theme.of(context).colorScheme.onSurface.withOpacity(0.3)
+                            ? Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withOpacity(0.3)
                             : Theme.of(context).colorScheme.primary,
                       ),
                       tooltip: 'Attach photo of item',
-                      onPressed: chatState.isUploadingPhoto ? null : _pickPhoto,
+                      onPressed:
+                          chatState.isUploadingPhoto ? null : _pickPhoto,
                     ),
                   Expanded(
                     child: TextField(
@@ -328,19 +300,21 @@ class _ChatBubble extends StatelessWidget {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+        constraints:
+            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
         margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: isUser ? colorScheme.primaryContainer : colorScheme.surfaceContainerHighest,
+          color: isUser
+              ? colorScheme.primaryContainer
+              : colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (turn.text.isNotEmpty) Text(turn.text),
-
-            // Photo attachment
             if (turn.photoUrl != null) ...[
               const SizedBox(height: 8),
               ClipRRect(
@@ -350,20 +324,6 @@ class _ChatBubble extends StatelessWidget {
                   width: 220,
                   height: 180,
                   fit: BoxFit.cover,
-                  loadingBuilder: (_, child, progress) => progress == null
-                      ? child
-                      : Container(
-                          width: 220,
-                          height: 180,
-                          color: colorScheme.surfaceContainerHighest,
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              value: progress.expectedTotalBytes != null
-                                  ? progress.cumulativeBytesLoaded / progress.expectedTotalBytes!
-                                  : null,
-                            ),
-                          ),
-                        ),
                   errorBuilder: (_, __, ___) => Container(
                     width: 220,
                     height: 60,
@@ -371,35 +331,42 @@ class _ChatBubble extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.broken_image_outlined, color: colorScheme.error),
+                        Icon(Icons.broken_image_outlined,
+                            color: colorScheme.error),
                         const SizedBox(width: 8),
                         Text('Could not load photo',
-                            style: TextStyle(color: colorScheme.error, fontSize: 12)),
+                            style: TextStyle(
+                                color: colorScheme.error, fontSize: 12)),
                       ],
                     ),
                   ),
                 ),
               ),
             ],
-
-            // Searching spinner
             if (turn.isSearching) ...[
               const SizedBox(height: 10),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    width: 14, height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 1.5, color: colorScheme.primary),
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.5,
+                      color: colorScheme.primary,
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  Text('Finding your driver...',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.primary)),
+                  Text(
+                    'Finding your driver...',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: colorScheme.primary),
+                  ),
                 ],
               ),
             ],
-
-            // Fare card
             if (turn.fareUgx != null) ...[
               const SizedBox(height: 10),
               _FareQuoteCard(
@@ -462,33 +429,54 @@ class _FareQuoteCard extends StatelessWidget {
           children: [
             if (driverName != null) ...[
               Row(children: [
-                Icon(Icons.directions_bike_outlined, size: 16,
+                Icon(Icons.directions_bike_outlined,
+                    size: 16,
                     color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 6),
-                Text(driverName!, style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600)),
+                Text(driverName!,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w600)),
               ]),
               if (driverPlate != null && driverPlate != '—') ...[
                 const SizedBox(height: 3),
                 Text('Plate: $driverPlate',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withOpacity(0.6))),
               ],
               if (driverPhone != null && driverPhone!.isNotEmpty) ...[
                 const SizedBox(height: 3),
                 Row(children: [
-                  Icon(Icons.phone_outlined, size: 13,
-                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                  Icon(Icons.phone_outlined,
+                      size: 13,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withOpacity(0.5)),
                   const SizedBox(width: 4),
-                  Text(driverPhone!, style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+                  Text(driverPhone!,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withOpacity(0.6))),
                 ]),
               ],
-              Divider(height: 16,
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+              Divider(
+                  height: 16,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withOpacity(0.1)),
             ],
-            Text('Estimated fare', style: Theme.of(context).textTheme.labelMedium),
-            Text('UGX ${_fmt(fareUgx)}', style: Theme.of(context).textTheme.titleLarge),
+            Text('Estimated fare',
+                style: Theme.of(context).textTheme.labelMedium),
+            Text('UGX ${_fmt(fareUgx)}',
+                style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             if (status == FareQuoteStatus.pending)
               Row(children: [
@@ -508,10 +496,13 @@ class _FareQuoteCard extends StatelessWidget {
               ])
             else
               Text(
-                status == FareQuoteStatus.confirmed ? 'Ride confirmed' : 'Cancelled',
+                status == FareQuoteStatus.confirmed
+                    ? 'Ride confirmed'
+                    : 'Cancelled',
                 style: TextStyle(
                   color: status == FareQuoteStatus.confirmed
-                      ? Colors.green.shade700 : Colors.grey,
+                      ? Colors.green.shade700
+                      : Colors.grey,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -564,37 +555,16 @@ class _PaymentDialogState extends State<_PaymentDialog> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Send the fare to your driver:'),
-            const SizedBox(height: 16),
-            if (widget.driverPhone != null)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      widget.driverPhone!,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 2,
-                          ),
-                    ),
-                    if (fareText.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text('Amount: $fareText',
-                          style: Theme.of(context).textTheme.bodyMedium),
-                    ],
-                  ],
-                ),
-              )
-            else
-              const Text('Ask your driver for their MoMo number.'),
-            const SizedBox(height: 16),
+            if (fareText.isNotEmpty)
+              Text('Amount: $fareText',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
             const Text(
-              'Send via MTN MoMo or Airtel Money, then confirm below.',
+              'Tap below to pay via MTN MoMo or Airtel Money. '
+              'You will be redirected to complete the payment.',
               style: TextStyle(fontSize: 13),
             ),
           ],
@@ -605,13 +575,37 @@ class _PaymentDialogState extends State<_PaymentDialog> {
             child: const Text('Back'),
           ),
           FilledButton(
-            onPressed: _isLoading ? null : () => _confirm('momo'),
+            onPressed: _isLoading
+                ? null
+                : () async {
+                    setState(() => _isLoading = true);
+                    try {
+                      final result = await widget.ref
+                          .read(apiClientProvider)
+                          .dio
+                          .post('/rides/pay-momo', data: {
+                        'ride_id': widget.rideId,
+                        'amount_ugx': widget.fareUgx ?? 0,
+                        'driver_phone': widget.driverPhone ?? '',
+                      });
+                      final url =
+                          result.data['redirect_url'] as String?;
+                      if (url != null) {
+                        await launchUrl(Uri.parse(url),
+                            mode: LaunchMode.externalApplication);
+                      }
+                      await _confirm('momo');
+                    } catch (e) {
+                      setState(() => _isLoading = false);
+                    }
+                  },
             child: _isLoading
                 ? const SizedBox(
-                    height: 18, width: 18,
+                    height: 18,
+                    width: 18,
                     child: CircularProgressIndicator(
                         strokeWidth: 2, color: Colors.white))
-                : const Text("I've Sent Payment"),
+                : const Text('Pay with MoMo'),
           ),
         ],
       );

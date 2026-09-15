@@ -153,8 +153,14 @@ class _AvailabilityCard extends ConsumerWidget {
                   Text(
                     isOnline
                         ? 'Accepting ride requests'
-                        : 'Tap to start receiving rides',
-                    style: Theme.of(context).textTheme.bodySmall,
+                        : state.walletBalanceUgx < 3000
+                            ? 'Top up wallet to go online (min UGX 3,000)'
+                            : 'Tap to start receiving rides',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: !isOnline && state.walletBalanceUgx < 3000
+                          ? Colors.red.shade700
+                          : null,
+                    ),
                   ),
                 ],
               ),
@@ -165,11 +171,17 @@ class _AvailabilityCard extends ConsumerWidget {
                     height: 24,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Switch(
-                    value: isOnline,
-                    onChanged: (_) =>
-                        ref.read(driverProvider.notifier).toggleAvailability(),
-                  ),
+                : Tooltip(
+                    message: state.walletBalanceUgx < 3000 && !isOnline
+                        ? 'Top up your wallet to go online (min UGX 3,000)'
+                        : '',
+                    child: Switch(
+                      value: isOnline,
+                      onChanged: state.walletBalanceUgx < 3000 && !isOnline
+                          ? null  // disabled - grayed out
+                          : (_) => ref.read(driverProvider.notifier).toggleAvailability(),
+                    ),
+                  )
           ],
         ),
       ),
