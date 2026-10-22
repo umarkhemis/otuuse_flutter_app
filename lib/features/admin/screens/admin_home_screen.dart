@@ -774,6 +774,21 @@ class _DeliveryCard extends ConsumerWidget {
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             Row(children: [
+              Icon(Icons.person_outline, size: 14,
+                  color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 4),
+              Text(delivery.passengerName,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600)),
+              const SizedBox(width: 8),
+              Icon(Icons.phone_outlined, size: 13,
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              const SizedBox(width: 4),
+              Text(delivery.passengerPhone,
+                  style: Theme.of(context).textTheme.bodySmall),
+            ]),
+            const SizedBox(height: 6),
+            Row(children: [
               Icon(Icons.radio_button_checked, size: 14, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 4),
               Expanded(child: Text(delivery.pickupName, style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis)),
@@ -883,6 +898,7 @@ class _DeliveryReplySheetState extends State<_DeliveryReplySheet> {
               IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
             ]),
             Text('Delivery: ${widget.delivery.itemDescription}', style: Theme.of(context).textTheme.bodySmall),
+            Text('From: ${widget.delivery.passengerName} (${widget.delivery.passengerPhone})', style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 16),
             if (_error != null) ...[
               Container(padding: const EdgeInsets.all(10),

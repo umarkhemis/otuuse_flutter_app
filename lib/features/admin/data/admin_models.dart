@@ -74,6 +74,8 @@ class DeliveryListItem {
   const DeliveryListItem({
     required this.id,
     required this.passengerId,
+    required this.passengerName,
+    required this.passengerPhone,
     required this.pickupName,
     required this.dropoffName,
     required this.itemDescription,
@@ -86,6 +88,8 @@ class DeliveryListItem {
 
   final String id;
   final String passengerId;
+  final String passengerName;
+  final String passengerPhone;
   final String pickupName;
   final String dropoffName;
   final String itemDescription;
@@ -98,6 +102,8 @@ class DeliveryListItem {
   factory DeliveryListItem.fromJson(Map<String, dynamic> json) => DeliveryListItem(
         id: json['id'] as String,
         passengerId: json['passenger_id'] as String,
+        passengerName: json['passenger_name'] as String? ?? 'Unknown',
+        passengerPhone: json['passenger_phone'] as String? ?? '',
         pickupName: json['pickup_name'] as String,
         dropoffName: json['dropoff_name'] as String,
         itemDescription: json['item_description'] as String,
