@@ -1,3 +1,4 @@
+
 import 'package:dio/dio.dart';
 
 import '../../../core/api/api_client.dart';
@@ -18,15 +19,42 @@ class WalletRepository {
     }
   }
 
-  /// Calls PesaPal and returns the redirect URL the passenger opens.
-  Future<String> initiateTopup(int amountUgx) async {
+  /// Initiates a MarzPay USSD push prompt to MTN MoMo or Airtel Money.
+  Future<String> initiateTopup(int amountUgx, {String? phoneNumber}) async {
     try {
+      final payload = <String, dynamic>{
+        'amount_ugx': amountUgx,
+        if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
+          'phone_number': phoneNumber.trim(),
+      };
       final response = await _apiClient.dio.post(
         '/payments/topup/initiate',
-        data: {'amount_ugx': amountUgx},
+        data: payload,
       );
       final data = response.data as Map<String, dynamic>;
-      return data['redirect_url'] as String;
+      return (data['message'] as String?) ??
+          'Approve the Mobile Money PIN prompt on your phone to complete top-up.';
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  /// Driver withdraws wallet earnings directly to MTN MoMo or Airtel Money.
+  Future<Map<String, dynamic>> initiateWithdrawal(
+    int amountUgx, {
+    String? phoneNumber,
+  }) async {
+    try {
+      final payload = <String, dynamic>{
+        'amount_ugx': amountUgx,
+        if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
+          'phone_number': phoneNumber.trim(),
+      };
+      final response = await _apiClient.dio.post(
+        '/payments/withdraw',
+        data: payload,
+      );
+      return response.data as Map<String, dynamic>;
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }

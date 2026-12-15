@@ -1,3 +1,4 @@
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/providers/auth_provider.dart';
@@ -9,6 +10,7 @@ class WalletState {
     this.balanceUgx,
     this.isLoadingBalance = false,
     this.isInitiatingTopup = false,
+    this.isWithdrawing = false,
     this.transactions = const [],
     this.isLoadingTransactions = false,
     this.errorMessage,
@@ -17,6 +19,7 @@ class WalletState {
   final int? balanceUgx;
   final bool isLoadingBalance;
   final bool isInitiatingTopup;
+  final bool isWithdrawing;
   final List<WalletTransaction> transactions;
   final bool isLoadingTransactions;
   final String? errorMessage;
@@ -25,6 +28,7 @@ class WalletState {
     int? balanceUgx,
     bool? isLoadingBalance,
     bool? isInitiatingTopup,
+    bool? isWithdrawing,
     List<WalletTransaction>? transactions,
     bool? isLoadingTransactions,
     String? errorMessage,
@@ -34,6 +38,7 @@ class WalletState {
       balanceUgx: balanceUgx ?? this.balanceUgx,
       isLoadingBalance: isLoadingBalance ?? this.isLoadingBalance,
       isInitiatingTopup: isInitiatingTopup ?? this.isInitiatingTopup,
+      isWithdrawing: isWithdrawing ?? this.isWithdrawing,
       transactions: transactions ?? this.transactions,
       isLoadingTransactions:
           isLoadingTransactions ?? this.isLoadingTransactions,
@@ -45,7 +50,6 @@ class WalletState {
 class WalletNotifier extends Notifier<WalletState> {
   @override
   WalletState build() {
-    // Load balance as soon as the provider is created.
     Future.microtask(refreshBalance);
     return const WalletState(isLoadingBalance: true);
   }
@@ -76,16 +80,42 @@ class WalletNotifier extends Notifier<WalletState> {
     }
   }
 
-  /// Returns the PesaPal redirect URL on success, null on failure.
-  Future<String?> initiateTopup(int amountUgx) async {
+  /// Sends a direct Mobile Money USSD prompt and returns confirmation message.
+  Future<String?> initiateTopup(int amountUgx, {String? phoneNumber}) async {
     state = state.copyWith(isInitiatingTopup: true, clearError: true);
     try {
-      final url = await _repo.initiateTopup(amountUgx);
+      final message = await _repo.initiateTopup(
+        amountUgx,
+        phoneNumber: phoneNumber,
+      );
       state = state.copyWith(isInitiatingTopup: false);
-      return url;
+      return message;
     } catch (e) {
       state = state.copyWith(
           isInitiatingTopup: false, errorMessage: e.toString());
+      return null;
+    }
+  }
+
+  /// Initiates a driver Mobile Money payout and updates local wallet balance immediately.
+  Future<String?> withdraw(int amountUgx, {String? phoneNumber}) async {
+    state = state.copyWith(isWithdrawing: true, clearError: true);
+    try {
+      final result = await _repo.initiateWithdrawal(
+        amountUgx,
+        phoneNumber: phoneNumber,
+      );
+      final updatedBalance = result['new_balance_ugx'] as int?;
+      state = state.copyWith(
+        isWithdrawing: false,
+        balanceUgx: updatedBalance ?? state.balanceUgx,
+      );
+      await loadTransactions();
+      return (result['message'] as String?) ??
+          'Withdrawal submitted to Mobile Money.';
+    } catch (e) {
+      state = state.copyWith(
+          isWithdrawing: false, errorMessage: e.toString());
       return null;
     }
   }
