@@ -7,6 +7,7 @@ import '../../rating/screens/rating_dialog.dart';
 import '../data/driver_models.dart';
 import '../data/driver_repository.dart';
 import '../providers/driver_provider.dart';
+import 'driver_documents_sheet.dart';
 
 class DriverHomeScreen extends ConsumerWidget {
   const DriverHomeScreen({super.key});
@@ -33,6 +34,11 @@ class DriverHomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Otuuse Driver'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.badge_outlined),
+            tooltip: 'Documents',
+            onPressed: () => showDriverDocumentsSheet(context),
+          ),
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Log out',

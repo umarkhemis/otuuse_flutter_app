@@ -8,6 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/admin_models.dart';
 import '../providers/admin_provider.dart';
+import 'admin_audit_screen.dart';
+import 'admin_rides_screen.dart';
+import 'admin_wallet_screen.dart';
+import 'driver_detail_sheet.dart';
 
 class AdminHomeScreen extends ConsumerWidget {
   const AdminHomeScreen({super.key});
@@ -26,6 +30,23 @@ class AdminHomeScreen extends ConsumerWidget {
                 tooltip: 'Create Admin',
                 onPressed: () => _showCreateAdminDialog(context, ref),
               ),
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              onSelected: (value) {
+                final Widget screen = switch (value) {
+                  'rides' => const AdminRidesScreen(),
+                  'wallet' => const AdminWalletScreen(),
+                  _ => const AdminAuditScreen(),
+                };
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => screen));
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'rides', child: Text('Rides')),
+                PopupMenuItem(value: 'wallet', child: Text('Commission wallet')),
+                PopupMenuItem(value: 'audit', child: Text('Audit log')),
+              ],
+            ),
             IconButton(
               icon: const Icon(Icons.refresh),
               tooltip: 'Refresh',
@@ -429,6 +450,11 @@ class _DriverCard extends ConsumerWidget {
                               notifier.reinstateDriver(driver.userId),
                           child: const Text('Reinstate'),
                         ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: () => showDriverDetailSheet(context, driver),
+                        child: const Text('Documents & strikes'),
+                      ),
                     ],
                   ),
           ],
@@ -732,6 +758,11 @@ class _DeliveryCard extends ConsumerWidget {
     switch (status) {
       case 'pending':
         return Colors.orange;
+      case 'under_review':
+        return Colors.deepOrange;
+      case 'negotiating':
+        return Colors.teal;
+      case 'assigned':
       case 'confirmed':
         return Colors.blue;
       case 'in_progress':
@@ -759,6 +790,9 @@ class _DeliveryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isOpen = delivery.status == 'pending' ||
+        delivery.status == 'under_review' ||
+        delivery.status == 'negotiating' ||
+        delivery.status == 'assigned' ||
         delivery.status == 'confirmed' ||
         delivery.status == 'in_progress';
 
@@ -1053,6 +1087,18 @@ class _DeliveryReplySheetState extends State<_DeliveryReplySheet> {
                       child: Text('No change'),
                     ),
                     DropdownMenuItem(
+                      value: 'under_review',
+                      child: Text('Under review'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'negotiating',
+                      child: Text('Negotiating'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'assigned',
+                      child: Text('Assigned'),
+                    ),
+                    DropdownMenuItem(
                       value: 'confirmed',
                       child: Text('Confirmed'),
                     ),
@@ -1111,7 +1157,7 @@ class _DeliveryReplySheetState extends State<_DeliveryReplySheet> {
 void _showCreateAdminDialog(BuildContext context, WidgetRef ref) {
   final nameCtrl = TextEditingController();
   final phoneCtrl = TextEditingController();
-  final passCtrl = TextEditingController(text: 'Admin@2026');
+  final passCtrl = TextEditingController();
 
   showDialog(
     context: context,
@@ -1145,8 +1191,9 @@ void _showCreateAdminDialog(BuildContext context, WidgetRef ref) {
               TextField(
                 controller: passCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Initial password',
-                  helperText: 'They must change it on first login',
+                  labelText: 'Initial password (optional)',
+                  helperText:
+                      'Leave blank to auto-generate. They must change it on first login',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -1179,6 +1226,14 @@ void _showCreateAdminDialog(BuildContext context, WidgetRef ref) {
                         return;
                       }
 
+                      if (passCtrl.text.isNotEmpty &&
+                          passCtrl.text.length < 6) {
+                        setState(() {
+                          error = 'Password must be at least 6 characters';
+                        });
+                        return;
+                      }
+
                       setState(() {
                         sending = true;
                         error = null;
@@ -1187,17 +1242,54 @@ void _showCreateAdminDialog(BuildContext context, WidgetRef ref) {
                       try {
                         final client = ref.read(apiClientProvider);
 
-                        await client.dio.post(
+                        final res = await client.dio.post(
                           '/admin/create-admin',
                           data: {
                             'name': nameCtrl.text.trim(),
                             'phone_number': phoneCtrl.text.trim(),
-                            'initial_password': passCtrl.text,
+                            if (passCtrl.text.isNotEmpty)
+                              'initial_password': passCtrl.text,
                           },
                         );
 
                         if (ctx.mounted) {
                           Navigator.pop(ctx);
+
+                          final generated = res.data is Map
+                              ? res.data['initial_password'] as String?
+                              : null;
+                          if (generated != null) {
+                            showDialog(
+                              context: context,
+                              builder: (c) => AlertDialog(
+                                title: const Text('Temporary password'),
+                                content: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Share this with ${nameCtrl.text}. '
+                                      'It is shown only once.',
+                                    ),
+                                    const SizedBox(height: 12),
+                                    SelectableText(
+                                      generated,
+                                      style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(c),
+                                    child: const Text('Done'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
 
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(

@@ -17,6 +17,17 @@ class ChatRepository {
     }
   }
 
+  /// The passenger's in-flight ride, or null when there is none.
+  Future<Map<String, dynamic>?> getActiveRide() async {
+    try {
+      final response = await _apiClient.dio.get('/rides/active');
+      final data = response.data as Map<String, dynamic>;
+      return data['active_ride'] as Map<String, dynamic>?;
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
   Future<RideStatusResponse> getRideStatus(String rideId) async {
     try {
       final response = await _apiClient.dio.get('/chat/ride-status/$rideId');
@@ -53,10 +64,11 @@ class ChatRepository {
 
   /// Passenger confirms they have paid the driver.
   /// [paymentMethod] is 'cash' or 'momo'.
-  /// This triggers commission deduction from driver's wallet.
+  /// This records the payment method on the ride (commission is settled
+  /// by the backend when the driver completes the ride).
   Future<void> confirmPayment(String rideId, String paymentMethod) async {
     try {
-      await _apiClient.dio.post('/rides/$rideId/confirm-payment', data: {
+      await _apiClient.dio.post('/chat/rides/$rideId/confirm-payment', data: {
         'payment_method': paymentMethod,
       });
     } on DioException catch (e) {

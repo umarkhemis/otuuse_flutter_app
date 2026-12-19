@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/push/push_service.dart';
 import '../../../core/storage/token_storage.dart';
 import '../data/auth_repository.dart';
 import '../data/auth_session.dart';
@@ -26,6 +29,11 @@ class AuthNotifier extends Notifier<AuthState> {
       status: session != null ? AuthStatus.authenticated : AuthStatus.unauthenticated,
       session: session,
     );
+    if (session != null) _registerPush();
+  }
+
+  void _registerPush() {
+    unawaited(PushService.instance.registerDevice(ref.read(apiClientProvider)));
   }
 
   Future<void> register({
@@ -39,6 +47,7 @@ class AuthNotifier extends Notifier<AuthState> {
           password: password,
         );
     state = AuthState(status: AuthStatus.authenticated, session: session);
+    _registerPush();
   }
 
   Future<void> login({
@@ -50,6 +59,7 @@ class AuthNotifier extends Notifier<AuthState> {
           password: password,
         );
     state = AuthState(status: AuthStatus.authenticated, session: session);
+    _registerPush();
   }
 
   Future<void> changePassword({
@@ -69,13 +79,16 @@ class AuthNotifier extends Notifier<AuthState> {
           role: state.session!.role,
           name: state.session!.name,
           mustChangePassword: false,
+          isSuperAdmin: state.session!.isSuperAdmin,
         ),
       );
     }
   }
 
   Future<void> logout() async {
-    await ref.read(authRepositoryProvider).logout();
+    await ref
+        .read(authRepositoryProvider)
+        .logout(fcmToken: PushService.instance.token);
     state = const AuthState(status: AuthStatus.unauthenticated);
   }
 }

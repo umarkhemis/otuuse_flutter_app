@@ -24,14 +24,14 @@ class AppConfig {
   ///    separate device on your network. Neither of the above works - you
   ///    need your machine's actual LAN IP (Windows: run `ipconfig`, look
   ///    for "IPv4 Address" under your active adapter), e.g.
-  ///    http://192.168.1.42:5000/api/v1
+  ///    http://192.168.1.42:8000/api/v1
   ///
   /// Override without editing this file:
-  ///   flutter run --dart-define=API_BASE_URL=http://192.168.1.42:5000/api/v1
+  ///   flutter run --dart-define=API_BASE_URL=http://192.168.1.42:8000/api/v1
   static String get apiBaseUrl {
     if (_envOverride.isNotEmpty) return _envOverride;
-    if (kIsWeb) return 'http://localhost:5000/api/v1';
-    if (Platform.isAndroid) return 'http://10.0.2.2:5000/api/v1';
-    return 'http://localhost:5000/api/v1';
+    if (kIsWeb) return 'http://localhost:8000/api/v1';
+    if (Platform.isAndroid) return 'http://10.0.2.2:8000/api/v1';
+    return 'http://localhost:8000/api/v1';
   }
 }

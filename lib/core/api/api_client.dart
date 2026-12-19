@@ -109,6 +109,10 @@ class ApiClient {
           refreshToken: response.data['refresh_token'] as String,
           role: response.data['role'] as String,
           userId: response.data['user_id'] as String,
+          name: response.data['name'] as String? ?? '',
+          mustChangePassword:
+              response.data['must_change_password'] as bool? ?? false,
+          isSuperAdmin: response.data['is_super_admin'] as bool? ?? false,
         );
 
         completer.complete(true);

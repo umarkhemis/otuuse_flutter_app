@@ -84,7 +84,51 @@ class ChatNotifier extends Notifier<ChatState> {
       _completionTimer?.cancel();
       _deliveryTimer?.cancel();
     });
+    Future.microtask(_restoreActiveRide);
     return ChatState(turns: [_buildWelcomeTurn()]);
+  }
+
+  /// Picks up a ride that is still in flight (for example after the app was
+  /// closed) and resumes its status polling.
+  Future<void> _restoreActiveRide() async {
+    try {
+      final ride = await _repo.getActiveRide();
+      if (ride == null || state.turns.length > 1) return;
+
+      final rideId = ride['id'] as String;
+      final status = ride['status'] as String? ?? '';
+      final dropoff = ride['dropoff_name'] as String? ?? 'your destination';
+
+      if (status == 'driver_arriving' || status == 'in_progress') {
+        final live = await _repo.getRideStatus(rideId);
+        if (state.turns.length > 1) return;
+        state = state.copyWith(turns: [
+          ...state.turns,
+          ChatTurn(
+            role: ChatTurnRole.agent,
+            text: status == 'in_progress'
+                ? 'Your ride to $dropoff is in progress.'
+                : 'Your driver is on the way for your ride to $dropoff.',
+            driverName: live.driverName,
+            driverPhone: live.driverPhone,
+            driverPlate: live.driverPlate,
+          ),
+        ]);
+        _startCompletionPolling(rideId);
+      } else {
+        final index = state.turns.length;
+        state = state.copyWith(turns: [
+          ...state.turns,
+          ChatTurn(
+            role: ChatTurnRole.agent,
+            text: 'Checking on your ride to $dropoff...',
+            isSearching: true,
+            pendingRideId: rideId,
+          ),
+        ]);
+        _startSearchPolling(rideId, index);
+      }
+    } catch (_) {}
   }
 
   ChatTurn _buildWelcomeTurn() {
@@ -257,13 +301,17 @@ class ChatNotifier extends Notifier<ChatState> {
   Future<void> confirmPayment(String paymentMethod) async {
     final rideId = state.pendingPaymentRideId;
     if (rideId == null) return;
+    String? paymentError;
     try {
       await _repo.confirmPayment(rideId, paymentMethod);
-    } catch (_) {}
+    } catch (e) {
+      paymentError = e.toString();
+    }
     // Show rating dialog after payment confirmed
     state = state.copyWith(
       clearPendingPayment: true,
       completedRideId: rideId,
+      errorMessage: paymentError,
     );
   }
 

@@ -226,4 +226,25 @@ class DriverRepository {
       throw ApiException.fromDioException(e);
     }
   }
+
+  /// Uploads one verification document (national_id, license, registration).
+  Future<void> uploadDocument(
+    String docType,
+    List<int> bytes,
+    String filename,
+  ) async {
+    try {
+      final formData = FormData.fromMap({
+        'doc_type': docType,
+        'file': MultipartFile.fromBytes(bytes, filename: filename),
+      });
+      await _apiClient.dio.post(
+        '/driver/documents',
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
 }

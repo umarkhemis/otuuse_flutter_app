@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart' show DioException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_exception.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../rating/screens/rating_dialog.dart';
 import '../data/chat_models.dart';
@@ -564,7 +566,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
             const SizedBox(height: 12),
             const Text(
               'Tap below to pay via MTN MoMo or Airtel Money. '
-              'You will be redirected to complete the payment.',
+              'Approve the PIN prompt on your phone to complete the payment.',
               style: TextStyle(fontSize: 13),
             ),
           ],
@@ -596,7 +598,14 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                       }
                       await _confirm('momo');
                     } catch (e) {
+                      if (!mounted) return;
                       setState(() => _isLoading = false);
+                      final message = e is DioException
+                          ? ApiException.fromDioException(e).message
+                          : 'Could not start the payment. Please try again.';
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(message)),
+                      );
                     }
                   },
             child: _isLoading

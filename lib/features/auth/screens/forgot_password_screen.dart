@@ -22,6 +22,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   // After code is returned
   String? _code;
   bool _codeCopied = false;
+  // True when the backend delivered the code by SMS instead of returning it.
+  bool _sentBySms = false;
 
   Future<void> _getCode() async {
     if (_phoneNumber == null) {
@@ -34,6 +36,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       final code = await repo.forgotPassword(_phoneNumber!);
       setState(() {
         _code = code;
+        _sentBySms = code.isEmpty;
         _isLoading = false;
       });
     } catch (e) {
@@ -73,7 +76,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 Text(
                   _code == null
                       ? 'Enter your phone number and we\'ll generate a reset code for you.'
-                      : 'Your reset code is below. Copy it and use it to set a new password.',
+                      : _sentBySms
+                          ? 'If an account exists for this number, a reset code has been sent by SMS. It expires in 60 minutes.'
+                          : 'Your reset code is below. Copy it and use it to set a new password.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context)
                           .colorScheme
@@ -116,6 +121,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   ),
                 ] else ...[
                   // Code display
+                  if (!_sentBySms) ...[
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
@@ -165,6 +171,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         _codeCopied ? Icons.check : Icons.copy, size: 18),
                     label: Text(_codeCopied ? 'Copied!' : 'Copy Code'),
                   ),
+                  ],
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => context.push(

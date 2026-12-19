@@ -67,3 +67,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Push notifications: only active once google-services.json is added.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}

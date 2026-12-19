@@ -62,12 +62,14 @@ class AuthRepository {
     }
   }
 
-  Future<void> logout() async {
+  Future<void> logout({String? fcmToken}) async {
     final refreshToken = await _tokenStorage.getRefreshToken();
     if (refreshToken != null) {
       try {
-        await _apiClient.dio.post('/auth/logout',
-            data: {'refresh_token': refreshToken});
+        await _apiClient.dio.post('/auth/logout', data: {
+          'refresh_token': refreshToken,
+          if (fcmToken != null) 'fcm_token': fcmToken,
+        });
       } catch (_) {}
     }
     await _tokenStorage.clear();
