@@ -1,3 +1,5 @@
+
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
@@ -57,7 +59,9 @@ class AdminHomeScreen extends ConsumerWidget {
   }
 }
 
-// ── Overview tab ──────────────────────────────────────────────────────────────
+// -----------------------------------------------------------------------------
+// OVERVIEW TAB
+// -----------------------------------------------------------------------------
 
 class _OverviewTab extends ConsumerWidget {
   const _OverviewTab();
@@ -65,11 +69,16 @@ class _OverviewTab extends ConsumerWidget {
   String _formatUgx(int n) {
     final s = n.toString();
     final buf = StringBuffer();
+
     for (var i = 0; i < s.length; i++) {
       final fromEnd = s.length - i;
       buf.write(s[i]);
-      if (fromEnd > 1 && fromEnd % 3 == 1) buf.write(',');
+
+      if (fromEnd > 1 && fromEnd % 3 == 1) {
+        buf.write(',');
+      }
     }
+
     return buf.toString();
   }
 
@@ -82,6 +91,7 @@ class _OverviewTab extends ConsumerWidget {
     }
 
     final stats = state.stats;
+
     if (stats == null) {
       return Center(
         child: Column(
@@ -106,8 +116,10 @@ class _OverviewTab extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Today\'s snapshot',
-              style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            'Today\'s snapshot',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 12),
           GridView.count(
             crossAxisCount: 2,
@@ -163,6 +175,10 @@ class _OverviewTab extends ConsumerWidget {
   }
 }
 
+// -----------------------------------------------------------------------------
+// STAT CARD
+// -----------------------------------------------------------------------------
+
 class _StatCard extends StatelessWidget {
   const _StatCard({
     required this.icon,
@@ -189,12 +205,18 @@ class _StatCard extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(value,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold, color: color)),
-                Text(label,
-                    style: Theme.of(context).textTheme.bodySmall,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  value,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: color,
+                      ),
+                ),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ],
@@ -204,7 +226,9 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-// ── Drivers tab ───────────────────────────────────────────────────────────────
+// -----------------------------------------------------------------------------
+// DRIVERS TAB
+// -----------------------------------------------------------------------------
 
 class _DriversTab extends ConsumerWidget {
   const _DriversTab();
@@ -228,8 +252,9 @@ class _DriversTab extends ConsumerWidget {
                           const SizedBox(height: 8),
                       itemBuilder: (_, i) => _DriverCard(
                         driver: state.drivers[i],
-                        isPendingAction: state.pendingActionDriverId ==
-                            state.drivers[i].userId,
+                        isPendingAction:
+                            state.pendingActionDriverId ==
+                                state.drivers[i].userId,
                       ),
                     ),
             ),
@@ -247,21 +272,28 @@ class _DriversTab extends ConsumerWidget {
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (_) => const _OnboardDriverSheet(),
     );
   }
 }
 
+// -----------------------------------------------------------------------------
+// DRIVER CARD
+// -----------------------------------------------------------------------------
+
 class _DriverCard extends ConsumerWidget {
-  const _DriverCard(
-      {required this.driver, required this.isPendingAction});
+  const _DriverCard({
+    required this.driver,
+    required this.isPendingAction,
+  });
 
   final DriverListItem driver;
   final bool isPendingAction;
 
-  Color _availabilityColor(String a) {
-    switch (a) {
+  Color _availabilityColor(String availability) {
+    switch (availability) {
       case 'online':
         return Colors.green;
       case 'on_ride':
@@ -287,22 +319,25 @@ class _DriverCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(driver.name,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(
-                                  fontWeight: FontWeight.w600)),
-                      Text(driver.phoneNumber,
-                          style:
-                              Theme.of(context).textTheme.bodySmall),
+                      Text(
+                        driver.name,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        driver.phoneNumber,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ],
                   ),
                 ),
-                // Availability badge
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: _availabilityColor(driver.availability)
                         .withOpacity(0.15),
@@ -313,8 +348,7 @@ class _DriverCard extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color:
-                          _availabilityColor(driver.availability),
+                      color: _availabilityColor(driver.availability),
                     ),
                   ),
                 ),
@@ -323,49 +357,61 @@ class _DriverCard extends ConsumerWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                Icon(Icons.star, size: 14, color: Colors.amber.shade700),
+                Icon(
+                  Icons.star,
+                  size: 14,
+                  color: Colors.amber.shade700,
+                ),
                 const SizedBox(width: 3),
-                Text(driver.rating.toStringAsFixed(1),
-                    style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  driver.rating.toStringAsFixed(1),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
                 const SizedBox(width: 12),
-                Icon(Icons.directions_bike,
-                    size: 14,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withOpacity(0.5)),
+                Icon(
+                  Icons.directions_bike,
+                  size: 14,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withOpacity(0.5),
+                ),
                 const SizedBox(width: 3),
-                Text('${driver.totalRides} rides',
-                    style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  '${driver.totalRides} rides',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
                 const Spacer(),
-                _SubscriptionBadge(active: driver.subscriptionActive),
               ],
             ),
             if (!driver.documentsVerified) ...[
               const SizedBox(height: 6),
               Row(
                 children: [
-                  Icon(Icons.warning_amber_outlined,
-                      size: 14, color: Colors.orange.shade700),
+                  Icon(
+                    Icons.warning_amber_outlined,
+                    size: 14,
+                    color: Colors.orange.shade700,
+                  ),
                   const SizedBox(width: 4),
-                  Text('Documents pending verification',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(
-                              color: Colors.orange.shade700)),
+                  Text(
+                    'Documents pending verification',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Colors.orange.shade700,
+                        ),
+                  ),
                 ],
               ),
             ],
             const SizedBox(height: 12),
-            // Actions
             isPendingAction
                 ? const Center(
                     child: SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2)))
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
                 : Row(
                     children: [
                       if (driver.isActive)
@@ -373,8 +419,8 @@ class _DriverCard extends ConsumerWidget {
                           onPressed: () =>
                               notifier.suspendDriver(driver.userId),
                           style: OutlinedButton.styleFrom(
-                              foregroundColor:
-                                  Colors.red.shade700),
+                            foregroundColor: Colors.red.shade700,
+                          ),
                           child: const Text('Suspend'),
                         )
                       else
@@ -383,12 +429,6 @@ class _DriverCard extends ConsumerWidget {
                               notifier.reinstateDriver(driver.userId),
                           child: const Text('Reinstate'),
                         ),
-                      const SizedBox(width: 8),
-                      OutlinedButton(
-                        onPressed: () =>
-                            _showRenewDialog(context, ref),
-                        child: const Text('Renew Sub'),
-                      ),
                     ],
                   ),
           ],
@@ -396,70 +436,11 @@ class _DriverCard extends ConsumerWidget {
       ),
     );
   }
-
-  void _showRenewDialog(BuildContext context, WidgetRef ref) {
-    int months = 1;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Renew ${driver.name}\'s subscription'),
-        content: StatefulBuilder(
-          builder: (_, setState) => DropdownButton<int>(
-            value: months,
-            items: [1, 3, 6, 12]
-                .map((m) => DropdownMenuItem(
-                    value: m, child: Text('$m month${m > 1 ? 's' : ''}')))
-                .toList(),
-            onChanged: (v) => setState(() => months = v!),
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              ref
-                  .read(adminProvider.notifier)
-                  .renewSubscription(driver.userId, months);
-            },
-            child: const Text('Renew'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
-class _SubscriptionBadge extends StatelessWidget {
-  const _SubscriptionBadge({required this.active});
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: active
-            ? Colors.teal.withOpacity(0.12)
-            : Colors.red.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        active ? 'Subscribed' : 'Expired',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: active ? Colors.teal.shade700 : Colors.red.shade700,
-        ),
-      ),
-    );
-  }
-}
-
-// ── Onboard driver sheet ──────────────────────────────────────────────────────
+// -----------------------------------------------------------------------------
+// DRIVER ONBOARDING
+// -----------------------------------------------------------------------------
 
 class _OnboardDriverSheet extends ConsumerStatefulWidget {
   const _OnboardDriverSheet();
@@ -475,7 +456,10 @@ class _OnboardDriverSheetState
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
-  int _months = 1;
+
+  // Subscription controls are temporarily hidden.
+  // Keep the existing one-month backend onboarding default.
+  static const int _defaultSubscriptionMonths = 1;
 
   @override
   void dispose() {
@@ -493,7 +477,7 @@ class _OnboardDriverSheetState
               phoneNumber: _phoneCtrl.text.trim(),
               name: _nameCtrl.text.trim(),
               initialPin: _pinCtrl.text.trim(),
-              subscriptionMonths: _months,
+              subscriptionMonths: _defaultSubscriptionMonths,
             );
 
     if (result != null && mounted) {
@@ -506,15 +490,17 @@ class _OnboardDriverSheetState
     showDialog(
       context: ctx,
       barrierDismissible: false,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Driver Onboarded'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('${result.message}\n'),
-            Text('Driver: ${result.phoneNumber}',
-                style: const TextStyle(fontWeight: FontWeight.w500)),
+            Text(
+              'Driver: ${result.phoneNumber}',
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
             const SizedBox(height: 12),
             const Text('Invite code:'),
             const SizedBox(height: 6),
@@ -540,10 +526,12 @@ class _OnboardDriverSheetState
                     tooltip: 'Copy',
                     onPressed: () {
                       Clipboard.setData(
-                          ClipboardData(text: result.inviteCode));
+                        ClipboardData(text: result.inviteCode),
+                      );
                       ScaffoldMessenger.of(ctx).showSnackBar(
                         const SnackBar(
-                            content: Text('Invite code copied')),
+                          content: Text('Invite code copied'),
+                        ),
                       );
                     },
                   ),
@@ -560,7 +548,7 @@ class _OnboardDriverSheetState
         ),
         actions: [
           FilledButton(
-            onPressed: () => Navigator.pop(_),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Done'),
           ),
         ],
@@ -586,12 +574,15 @@ class _OnboardDriverSheetState
             children: [
               Row(
                 children: [
-                  Text('Onboard New Driver',
-                      style: Theme.of(context).textTheme.titleLarge),
+                  Text(
+                    'Onboard New Driver',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                   const Spacer(),
                   IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(context)),
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
@@ -603,13 +594,17 @@ class _OnboardDriverSheetState
                     color: Colors.red.shade50,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(state.errorMessage!,
-                      style: TextStyle(color: Colors.red.shade900)),
+                  child: Text(
+                    state.errorMessage!,
+                    style: TextStyle(color: Colors.red.shade900),
+                  ),
                 ),
               TextFormField(
                 controller: _nameCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Full name', border: OutlineInputBorder()),
+                  labelText: 'Full name',
+                  border: OutlineInputBorder(),
+                ),
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
@@ -630,7 +625,9 @@ class _OnboardDriverSheetState
                 controller: _pinCtrl,
                 keyboardType: TextInputType.number,
                 obscureText: true,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
                 maxLength: 6,
                 decoration: const InputDecoration(
                   labelText: 'Initial PIN (4-6 digits)',
@@ -643,24 +640,6 @@ class _OnboardDriverSheetState
                   return null;
                 },
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Text('Subscription:',
-                      style: Theme.of(context).textTheme.bodyMedium),
-                  const SizedBox(width: 12),
-                  DropdownButton<int>(
-                    value: _months,
-                    items: [1, 3, 6, 12]
-                        .map((m) => DropdownMenuItem(
-                            value: m,
-                            child: Text(
-                                '$m month${m > 1 ? 's' : ''}')))
-                        .toList(),
-                    onChanged: (v) => setState(() => _months = v!),
-                  ),
-                ],
-              ),
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: state.isOnboarding ? null : _submit,
@@ -669,7 +648,10 @@ class _OnboardDriverSheetState
                         height: 18,
                         width: 18,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : const Text('Create Driver Account'),
               ),
             ],
@@ -680,7 +662,9 @@ class _OnboardDriverSheetState
   }
 }
 
-// ── Deliveries tab ───────────────────────────────────────────────────────────
+// -----------------------------------------------------------------------------
+// DELIVERIES TAB
+// -----------------------------------------------------------------------------
 
 class _DeliveriesTab extends ConsumerWidget {
   const _DeliveriesTab();
@@ -692,122 +676,193 @@ class _DeliveriesTab extends ConsumerWidget {
     if (state.isLoadingDeliveries) {
       return const Center(child: CircularProgressIndicator());
     }
+
     if (state.deliveries.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.local_shipping_outlined, size: 48,
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3)),
+            Icon(
+              Icons.local_shipping_outlined,
+              size: 48,
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withOpacity(0.3),
+            ),
             const SizedBox(height: 12),
-            Text('No delivery requests yet',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+            Text(
+              'No delivery requests yet',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withOpacity(0.5),
+                  ),
+            ),
           ],
         ),
       );
     }
+
     return RefreshIndicator(
-      onRefresh: () => ref.read(adminProvider.notifier).loadDeliveries(),
+      onRefresh: () =>
+          ref.read(adminProvider.notifier).loadDeliveries(),
       child: ListView.separated(
         padding: const EdgeInsets.all(12),
         itemCount: state.deliveries.length,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (_, i) => _DeliveryCard(delivery: state.deliveries[i]),
+        itemBuilder: (_, i) =>
+            _DeliveryCard(delivery: state.deliveries[i]),
       ),
     );
   }
 }
 
+// -----------------------------------------------------------------------------
+// DELIVERY CARD
+// -----------------------------------------------------------------------------
+
 class _DeliveryCard extends ConsumerWidget {
   const _DeliveryCard({required this.delivery});
+
   final DeliveryListItem delivery;
 
-  Color _statusColor(String s) {
-    switch (s) {
-      case 'pending': return Colors.orange;
-      case 'confirmed': return Colors.blue;
-      case 'in_progress': return Colors.purple;
-      case 'completed': return Colors.green;
-      case 'cancelled': return Colors.red;
-      default: return Colors.grey;
+  Color _statusColor(String status) {
+    switch (status) {
+      case 'pending':
+        return Colors.orange;
+      case 'confirmed':
+        return Colors.blue;
+      case 'in_progress':
+        return Colors.purple;
+      case 'completed':
+        return Colors.green;
+      case 'cancelled':
+        return Colors.red;
+      default:
+        return Colors.grey;
     }
   }
 
   String _fmt(String iso) {
     try {
       final dt = DateTime.parse(iso).toLocal();
-      return '${dt.day}/${dt.month} ${dt.hour.toString().padLeft(2,"0")}:${dt.minute.toString().padLeft(2,"0")}';
-    } catch (_) { return iso.substring(0, 10); }
+      return '${dt.day}/${dt.month} '
+          '${dt.hour.toString().padLeft(2, "0")}:'
+          '${dt.minute.toString().padLeft(2, "0")}';
+    } catch (_) {
+      return iso.substring(0, iso.length > 16 ? 16 : iso.length);
+    }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final color = _statusColor(delivery.status);
-    final isOpen = delivery.status == 'pending' || delivery.status == 'confirmed';
+    final isOpen = delivery.status == 'pending' ||
+        delivery.status == 'confirmed' ||
+        delivery.status == 'in_progress';
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
-                child: Text(delivery.status.replaceAll('_', ' '),
-                    style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
-              ),
-              if (delivery.isUrgent) ...[
-                const SizedBox(width: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    delivery.itemDescription,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: Colors.red.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
-                  child: const Text('URGENT', style: TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.w700)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _statusColor(delivery.status).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    delivery.status.replaceAll('_', ' ').toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: _statusColor(delivery.status),
+                    ),
+                  ),
                 ),
               ],
-              const Spacer(),
-              Text(_fmt(delivery.createdAt), style: Theme.of(context).textTheme.bodySmall),
-            ]),
-            const SizedBox(height: 10),
-            Text(delivery.itemDescription,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+            ),
             const SizedBox(height: 6),
-            Row(children: [
-              Icon(Icons.person_outline, size: 14,
-                  color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 4),
-              Text(delivery.passengerName,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600)),
-              const SizedBox(width: 8),
-              Icon(Icons.phone_outlined, size: 13,
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-              const SizedBox(width: 4),
-              Text(delivery.passengerPhone,
-                  style: Theme.of(context).textTheme.bodySmall),
-            ]),
-            const SizedBox(height: 6),
-            Row(children: [
-              Icon(Icons.radio_button_checked, size: 14, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 4),
-              Expanded(child: Text(delivery.pickupName, style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis)),
-            ]),
+            Text(
+              '${delivery.passengerName} · ${delivery.passengerPhone}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            Text(
+              _fmt(delivery.createdAt),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  Icons.location_on,
+                  size: 14,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    delivery.pickupName,
+                    style: Theme.of(context).textTheme.bodySmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 2),
-            Row(children: [
-              Icon(Icons.location_on, size: 14, color: Colors.red.shade400),
-              const SizedBox(width: 4),
-              Expanded(child: Text(delivery.dropoffName, style: Theme.of(context).textTheme.bodySmall, overflow: TextOverflow.ellipsis)),
-            ]),
+            Row(
+              children: [
+                Icon(
+                  Icons.location_on,
+                  size: 14,
+                  color: Colors.red.shade400,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    delivery.dropoffName,
+                    style: Theme.of(context).textTheme.bodySmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
             if (isOpen) ...[
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
                   onPressed: () => showModalBottomSheet(
-                    context: context, isScrollControlled: true, useSafeArea: true,
-                    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                    builder: (_) => _DeliveryReplySheet(delivery: delivery, ref: ref),
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(20),
+                      ),
+                    ),
+                    builder: (_) => _DeliveryReplySheet(
+                      delivery: delivery,
+                      ref: ref,
+                    ),
                   ),
                   icon: const Icon(Icons.reply, size: 18),
                   label: const Text('Reply to Passenger'),
@@ -821,10 +876,19 @@ class _DeliveryCard extends ConsumerWidget {
   }
 }
 
+// -----------------------------------------------------------------------------
+// DELIVERY REPLY SHEET
+// -----------------------------------------------------------------------------
+
 class _DeliveryReplySheet extends StatefulWidget {
-  const _DeliveryReplySheet({required this.delivery, required this.ref});
+  const _DeliveryReplySheet({
+    required this.delivery,
+    required this.ref,
+  });
+
   final DeliveryListItem delivery;
   final WidgetRef ref;
+
   @override
   State<_DeliveryReplySheet> createState() => _DeliveryReplySheetState();
 }
@@ -832,111 +896,205 @@ class _DeliveryReplySheet extends StatefulWidget {
 class _DeliveryReplySheetState extends State<_DeliveryReplySheet> {
   final _ctrl = TextEditingController();
   final _picker = ImagePicker();
+
   String? _status;
   bool _sending = false;
   String? _error;
+
   List<int>? _photoBytes;
   String? _photoFilename;
-  String? _photoPreviewUrl;   // local preview before upload
 
   @override
-  void dispose() { _ctrl.dispose(); super.dispose(); }
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _pickPhoto() async {
-    final XFile? img = await _picker.pickImage(
-        source: ImageSource.gallery, maxWidth: 1200, imageQuality: 85);
+    final img = await _picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      imageQuality: 85,
+    );
+
     if (img == null) return;
+
     final bytes = await img.readAsBytes();
+
+    if (!mounted) return;
+
     setState(() {
       _photoBytes = bytes;
-      _photoFilename = img.name.isNotEmpty ? img.name : 'admin_photo.jpg';
-      _photoPreviewUrl = null; // clear old
+      _photoFilename =
+          img.name.isNotEmpty ? img.name : 'admin_photo.jpg';
     });
   }
 
   Future<void> _submit() async {
-    if (_ctrl.text.trim().isEmpty) { setState(() => _error = 'Please type a message'); return; }
-    setState(() { _sending = true; _error = null; });
+    if (_ctrl.text.trim().isEmpty) {
+      setState(() => _error = 'Please type a message');
+      return;
+    }
 
-    // Upload photo first if one was selected
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+
     if (_photoBytes != null) {
       try {
-        final repo = widget.ref.read(adminProvider.notifier);
-        // Upload via admin endpoint
-        await widget.ref.read(adminProvider.notifier).uploadDeliveryPhoto(
-          widget.delivery.id, _photoBytes!, _photoFilename ?? 'photo.jpg',
-        );
+        await widget.ref
+            .read(adminProvider.notifier)
+            .uploadDeliveryPhoto(
+              widget.delivery.id,
+              _photoBytes!,
+              _photoFilename ?? 'photo.jpg',
+            );
       } catch (_) {
-        // Photo upload failure is non-blocking - continue with text reply
+        // Photo upload is optional. Continue with the text reply.
       }
     }
 
-    final ok = await widget.ref.read(adminProvider.notifier).replyToDelivery(
-        widget.delivery.id, _ctrl.text.trim(), _status);
-    if (mounted) {
-      if (ok) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reply sent to passenger')));
-      } else {
-        setState(() { _sending = false; _error = 'Failed. Please try again.'; });
-      }
+    final ok = await widget.ref
+        .read(adminProvider.notifier)
+        .replyToDelivery(
+          widget.delivery.id,
+          _ctrl.text.trim(),
+          _status,
+        );
+
+    if (!mounted) return;
+
+    if (ok) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reply sent to passenger')),
+      );
+    } else {
+      setState(() {
+        _sending = false;
+        _error = 'Failed. Please try again.';
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(children: [
-              Expanded(child: Text('Reply to Passenger', style: Theme.of(context).textTheme.titleLarge)),
-              IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-            ]),
-            Text('Delivery: ${widget.delivery.itemDescription}', style: Theme.of(context).textTheme.bodySmall),
-            Text('From: ${widget.delivery.passengerName} (${widget.delivery.passengerPhone})', style: Theme.of(context).textTheme.bodySmall),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Reply to Passenger',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            Text(
+              'Delivery: ${widget.delivery.itemDescription}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            Text(
+              'From: ${widget.delivery.passengerName} '
+              '(${widget.delivery.passengerPhone})',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: 16),
             if (_error != null) ...[
-              Container(padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(8)),
-                  child: Text(_error!, style: TextStyle(color: Colors.red.shade900))),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Colors.red.shade900),
+                ),
+              ),
               const SizedBox(height: 12),
             ],
-            TextField(controller: _ctrl, maxLines: 4,
-                decoration: const InputDecoration(hintText: 'Type your message...', border: OutlineInputBorder())),
-            const SizedBox(height: 14),
-            Row(children: [
-              Text('Update status:', style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(width: 12),
-              DropdownButton<String?>(
-                value: _status,
-                hint: const Text('No change'),
-                items: const [
-                  DropdownMenuItem(value: null, child: Text('No change')),
-                  DropdownMenuItem(value: 'confirmed', child: Text('Confirmed')),
-                  DropdownMenuItem(value: 'in_progress', child: Text('In Progress')),
-                  DropdownMenuItem(value: 'completed', child: Text('Completed')),
-                  DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
-                ],
-                onChanged: (v) => setState(() => _status = v),
+            TextField(
+              controller: _ctrl,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                hintText: 'Type your message...',
+                border: OutlineInputBorder(),
               ),
-            ]),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Text(
+                  'Update status:',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(width: 12),
+                DropdownButton<String?>(
+                  value: _status,
+                  hint: const Text('No change'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: null,
+                      child: Text('No change'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'confirmed',
+                      child: Text('Confirmed'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'in_progress',
+                      child: Text('In Progress'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'completed',
+                      child: Text('Completed'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'cancelled',
+                      child: Text('Cancelled'),
+                    ),
+                  ],
+                  onChanged: (v) => setState(() => _status = v),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
-            // Photo attachment
             OutlinedButton.icon(
               onPressed: _sending ? null : _pickPhoto,
               icon: const Icon(Icons.attach_file, size: 18),
-              label: Text(_photoBytes != null ? 'Photo selected ✓' : 'Attach photo (optional)'),
+              label: Text(
+                _photoBytes != null
+                    ? 'Photo selected ✓'
+                    : 'Attach photo (optional)',
+              ),
             ),
             const SizedBox(height: 20),
             FilledButton(
               onPressed: _sending ? null : _submit,
               child: _sending
-                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
                   : const Text('Send Reply'),
             ),
           ],
@@ -946,16 +1104,22 @@ class _DeliveryReplySheetState extends State<_DeliveryReplySheet> {
   }
 }
 
+// -----------------------------------------------------------------------------
+// CREATE ADMIN DIALOG
+// -----------------------------------------------------------------------------
+
 void _showCreateAdminDialog(BuildContext context, WidgetRef ref) {
   final nameCtrl = TextEditingController();
   final phoneCtrl = TextEditingController();
   final passCtrl = TextEditingController(text: 'Admin@2026');
+
   showDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
         bool sending = false;
         String? error;
+
         return AlertDialog(
           title: const Text('Create Admin Account'),
           content: Column(
@@ -964,64 +1128,103 @@ void _showCreateAdminDialog(BuildContext context, WidgetRef ref) {
               TextField(
                 controller: nameCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Full name', border: OutlineInputBorder()),
+                  labelText: 'Full name',
+                  border: OutlineInputBorder(),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: phoneCtrl,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
-                    labelText: 'Phone number (e.g. +256...)',
-                    border: OutlineInputBorder()),
+                  labelText: 'Phone number (e.g. +256...)',
+                  border: OutlineInputBorder(),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: passCtrl,
                 decoration: const InputDecoration(
-                    labelText: 'Initial password',
-                    helperText: 'They must change it on first login',
-                    border: OutlineInputBorder()),
+                  labelText: 'Initial password',
+                  helperText: 'They must change it on first login',
+                  border: OutlineInputBorder(),
+                ),
               ),
               if (error != null) ...[
                 const SizedBox(height: 8),
-                Text(error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                Text(
+                  error!,
+                  style: const TextStyle(
+                    color: Colors.red,
+                    fontSize: 12,
+                  ),
+                ),
               ],
             ],
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
-              onPressed: sending ? null : () async {
-                if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
-                  setState(() => error = 'Name and phone are required');
-                  return;
-                }
-                setState(() { sending = true; error = null; });
-                try {
-                  final client = ref.read(apiClientProvider);
-                  await client.dio.post('/admin/create-admin', data: {
-                    'name': nameCtrl.text.trim(),
-                    'phone_number': phoneCtrl.text.trim(),
-                    'initial_password': passCtrl.text,
-                  });
-                  if (ctx.mounted) {
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Admin account created for ${nameCtrl.text}')),
-                    );
-                  }
-                } catch (e) {
-                  setState(() {
-                    sending = false;
-                    error = e.toString().replaceAll('Exception: ', '');
-                  });
-                }
-              },
+              onPressed: sending
+                  ? null
+                  : () async {
+                      if (nameCtrl.text.trim().isEmpty ||
+                          phoneCtrl.text.trim().isEmpty) {
+                        setState(() {
+                          error = 'Name and phone are required';
+                        });
+                        return;
+                      }
+
+                      setState(() {
+                        sending = true;
+                        error = null;
+                      });
+
+                      try {
+                        final client = ref.read(apiClientProvider);
+
+                        await client.dio.post(
+                          '/admin/create-admin',
+                          data: {
+                            'name': nameCtrl.text.trim(),
+                            'phone_number': phoneCtrl.text.trim(),
+                            'initial_password': passCtrl.text,
+                          },
+                        );
+
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Admin account created for ${nameCtrl.text}',
+                              ),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        setState(() {
+                          sending = false;
+                          error = e
+                              .toString()
+                              .replaceAll('Exception: ', '');
+                        });
+                      }
+                    },
               child: sending
-                  ? const SizedBox(height: 18, width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
                   : const Text('Create'),
             ),
           ],
@@ -1030,4 +1233,3 @@ void _showCreateAdminDialog(BuildContext context, WidgetRef ref) {
     ),
   );
 }
-

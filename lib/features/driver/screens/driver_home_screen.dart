@@ -1,5 +1,5 @@
+
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/providers/auth_provider.dart';
@@ -609,48 +609,130 @@ class _WalletCard extends ConsumerWidget {
   }
 
   Future<void> _topUp(BuildContext context, WidgetRef ref) async {
-    final ctrl = TextEditingController();
+    final amountController = TextEditingController();
+
     final amount = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Top Up Wallet'),
         content: TextField(
-          controller: ctrl,
+          controller: amountController,
+          autofocus: true,
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
-              labelText: 'Amount (UGX)',
-              helperText: 'Minimum 1,000 UGX',
-              border: OutlineInputBorder()),
+            labelText: 'Amount (UGX)',
+            helperText: 'Enter between UGX 1,000 and UGX 5,000,000',
+            border: OutlineInputBorder(),
+          ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
-              final v = int.tryParse(ctrl.text);
-              if (v != null && v >= 1000) Navigator.pop(ctx, v);
+              final value = int.tryParse(amountController.text.trim());
+              if (value != null && value >= 1000 && value <= 5000000) {
+                Navigator.pop(dialogContext, value);
+              }
             },
             child: const Text('Continue'),
           ),
         ],
       ),
     );
+
+    amountController.dispose();
+
     if (amount == null || !context.mounted) return;
+
     try {
-      final repo = DriverRepository(ref.read(apiClientProvider));
-      final result = await repo.initiatWalletTopup(amount);
-      final url = result['redirect_url'] as String?;
-      if (url != null && context.mounted) {
-        await launchUrl(Uri.parse(url),
-            mode: LaunchMode.externalApplication);
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Top-up failed: $e')));
-      }
+      final repository = DriverRepository(ref.read(apiClientProvider));
+      final result = await repository.initiatWalletTopup(amount);
+
+      if (!context.mounted) return;
+
+      final status = (result['status'] as String? ?? 'pending').toLowerCase();
+      final message = result['message'] as String? ??
+          'Your payment request was submitted. Check your phone for the Mobile Money prompt.';
+      final reference = result['reference'] as String?;
+      final phoneNumber = result['phone_number'] as String?;
+      final isPending = status == 'pending';
+
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: Icon(
+            isPending ? Icons.phone_android : Icons.info_outline,
+            size: 42,
+            color: Theme.of(dialogContext).colorScheme.primary,
+          ),
+          title: Text(isPending ? 'Payment Request Sent' : 'Top-up Status'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message),
+              const SizedBox(height: 12),
+              Text(
+                'Amount: UGX ${_formatUgx(amount)}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              if (phoneNumber != null && phoneNumber.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text('Phone: $phoneNumber'),
+              ],
+              if (reference != null && reference.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                SelectableText(
+                  'Reference: $reference',
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+              ],
+              if (isPending) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Your wallet balance will update after the payment provider confirms the transaction.',
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+
+      final message = error
+          .toString()
+          .replaceFirst('Exception: ', '')
+          .replaceFirst('DioException [bad response]: ', '');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Top-up failed: $message'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
     }
+  }
+
+  String _formatUgx(int amount) {
+    final digits = amount.toString();
+    final buffer = StringBuffer();
+    for (var index = 0; index < digits.length; index++) {
+      buffer.write(digits[index]);
+      final remaining = digits.length - index - 1;
+      if (remaining > 0 && remaining % 3 == 0) buffer.write(',');
+    }
+    return buffer.toString();
   }
 
   void _showWithdrawDialog(
