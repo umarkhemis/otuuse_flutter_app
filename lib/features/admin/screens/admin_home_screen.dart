@@ -1158,14 +1158,13 @@ void _showCreateAdminDialog(BuildContext context, WidgetRef ref) {
   final nameCtrl = TextEditingController();
   final phoneCtrl = TextEditingController();
   final passCtrl = TextEditingController();
+  bool sending = false;
+  String? error;
 
   showDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
-        bool sending = false;
-        String? error;
-
         return AlertDialog(
           title: const Text('Create Admin Account'),
           content: Column(

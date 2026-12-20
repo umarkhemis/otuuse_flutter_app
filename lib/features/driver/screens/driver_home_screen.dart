@@ -745,12 +745,12 @@ class _WalletCard extends ConsumerWidget {
       BuildContext context, WidgetRef ref, int maxAmount) {
     final amountCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
+    String? error;
+    bool sending = false;
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) {
-          String? error;
-          bool sending = false;
           return AlertDialog(
             title: const Text('Withdraw Earnings'),
             content: Column(

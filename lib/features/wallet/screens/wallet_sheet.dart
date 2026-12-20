@@ -39,7 +39,7 @@ class _WalletSheetState extends ConsumerState<WalletSheet>
   final _withdrawPhoneController = TextEditingController();
   int? _selectedAmount;
 
-  static const _presets =;
+  static const _presets = [5000, 10000, 20000, 50000];
 
   int get _historyTabIndex => widget.isDriver ? 2 : 1;
 
@@ -404,9 +404,9 @@ class _WalletSheetState extends ConsumerState<WalletSheet>
                               vertical: 8,
                             ),
                             itemCount: walletState.transactions.length,
-                            separatorBuilder: (, __) =>
+                            separatorBuilder: (_, __) =>
                                 const Divider(height: 1),
-                            itemBuilder: (, i) => _TxnTile(
+                            itemBuilder: (_, i) => _TxnTile(
                               txn: walletState.transactions[i],
                               formatUgx: _formatUgx,
                             ),
